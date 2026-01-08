@@ -1,9 +1,23 @@
+// Cloudflareバインディング設定
+// Cloudflare Dashboardでリソースを作成し、その名前をここに設定する
+// 変更後は npm run typecheck で型生成を実行
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "wado-saas-kit",
+  "name": "your-project-name", // プロジェクト名(なんでもいい)
   "compatibility_date": "2025-04-04",
   "main": "./worker.ts",
-  "vars": {
-    "VALUE_FROM_CLOUDFLARE": "Hello from Cloudflare"
-  }
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "your-d1-name", // Cloudflare上のD1名と一致させる
+      "database_id": "dummy-id-needed", // ローカルはダミーでOK、本番はDashboardで設定
+      "migrations_dir": "app/infra/database/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2",
+      "bucket_name": "your-r2-name" // Cloudflare上のR2バケット名と一致させる
+    }
+  ]
 }
