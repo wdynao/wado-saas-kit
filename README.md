@@ -1,79 +1,87 @@
-# Welcome to React Router!
+# W4D0 SAAS KIT
 
-A modern, production-ready template for building full-stack React applications using React Router.
+Cloudflare Workers向けSaaSスターターキット ⚡
 
-## Features
+**安価で本格的なインフラ**をすぐに使える。DB・ストレージ・エッジサーバーがCloudflareの無料枠で揃う。有料枠でも月5ドル～始められる！圧倒的に安い！
 
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
+## 🛠 技術スタック
 
-## Getting Started
+| | |
+|---|---|
+| ⚡ Cloudflare Workers | エッジで動くサーバーレス |
+| 🚀 React Router v7 | SSR対応フルスタック |
+| 🎨 HeroUI + Tailwind v4 | モダンUI |
+| 🗄️ D1 + Drizzle | SQLiteデータベース |
+| 📦 R2 | オブジェクトストレージ |
 
-### Installation
-
-Install the dependencies:
+## 🚀 クイックスタート
 
 ```bash
-npm install
-```
-
-### Development
-
-Start the development server with HMR:
-
-```bash
+npm install                 # 一度だけでOK
+npm run db:migrate:local    # 一度だけでOK ローカルDBを生成
+npm run db:seed             # テストデータ投入（任意）
 npm run dev
 ```
 
-Your application will be available at `http://localhost:5173`.
+http://localhost:5173 で起動。
 
-## Previewing the Production Build
-
-Preview the production build locally:
+DBのスキーマを変えたい場合
 
 ```bash
-npm run preview
+npm run db:generate       # スキーマ変更後にマイグレーション生成
+npm run db:migrate:local  # ローカルD1に適用
 ```
 
-## Building for Production
+スキーマは `app/infra/database/schema.ts` で定義。  
+ローカルDBは `.wrangler/state/v3/d1/*.sqlite` に生成（VSCode拡張「SQLite Viewer」で確認可能）。
 
-Create a production build:
+## ☁️ 本番環境セットアップ
+
+### 1. wrangler.jsonc を設定
+
+`wrangler.jsonc` を参照してCloudflareリソースを設定。
+
+### 2. GitHubにプッシュ
+
+このプロジェクトをGitHubにプッシュ。
+
+### 3. Cloudflare DashboardでGitHub連携
+
+Workers & Pages → GitHubリポジトリを接続
+
+## 🚀 デプロイ
+
+GitHubへのプッシュで自動デプロイ。
+
+DBの本番適用は以下のコマンドでできる
 
 ```bash
-npm run build
+npm run db:generate       # スキーマからマイグレーション生成
+npm run db:migrate:remote # 本番D1に適用
 ```
 
-## Deployment
+スキーマは `app/infra/database/schema.ts` で定義。
 
-Deployment is done using the Wrangler CLI.
+## 🎨 スタイルガイド
 
-To build and deploy directly to production:
+`app/app.css` でCSS変数を定義。ダークモードは `prefers-color-scheme` のみで自動切替。
 
-```sh
-npm run deploy
+```css
+--background   /* 背景 */
+--foreground   /* テキスト */
+--muted        /* 薄い背景（ボーダーなど） */
+--muted-foreground  /* 薄いテキスト */
+--primary      /* 強調（見出し） */
+--accent       /* アクセント色 */
 ```
 
-To deploy a preview URL:
+### ユーティリティ
 
-```sh
-npx wrangler versions upload
+Tailwind v4 + HeroUI。よく使うクラス：
+
 ```
-
-You can then promote a version to production after verification or roll it out progressively.
-
-```sh
-npx wrangler versions deploy
+text-primary        # 見出し
+text-muted-foreground  # 補足テキスト
+border-muted        # 薄いボーダー
+bg-background       # 背景色
 ```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
