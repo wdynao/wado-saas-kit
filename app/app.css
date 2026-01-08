@@ -41,17 +41,6 @@
   }
 }
 
-.dark {
-  --bg: #09090b;
-  --fg: #fafafa;
-  --muted: #27272a;
-  --muted-fg: #71717a;
-  --primary: #fafafa;
-  --primary-fg: #18181b;
-  --accent: #60a5fa;
-  --accent-fg: #09090b;
-}
-
 html {
   @media (prefers-color-scheme: dark) {
     color-scheme: dark;

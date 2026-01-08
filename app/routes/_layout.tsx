@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router";
 
 const links = [
   { to: "/", label: "Home" },
+  { to: "/demo", label: "Demo" },
   { to: "/about", label: "About" },
 ];
 
