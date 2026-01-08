@@ -6,6 +6,7 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { HeroUIProvider } from "@heroui/react";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -42,34 +43,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <HeroUIProvider>
+      <Outlet />
+    </HeroUIProvider>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
+  const is404 = isRouteErrorResponse(error) && error.status === 404;
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
-          <code>{stack}</code>
-        </pre>
-      )}
+    <main className="min-h-screen flex flex-col items-center justify-center text-center px-6 bg-background">
+      <a href="https://github.com/wdynao" className="text-xs tracking-[0.3em] text-muted-foreground mb-2">https://github.com/wdynao</a>
+      <h2 className="text-lg font-medium text-foreground/70 tracking-widest mb-12">WADO SAAS KIT</h2>
+      <h1 className="text-[10rem] font-bold leading-none text-primary">{is404 ? "404" : "ERR"}</h1>
+      <p className="mt-6 text-muted-foreground">{is404 ? "Page not found." : "Something went wrong."}</p>
     </main>
   );
 }
