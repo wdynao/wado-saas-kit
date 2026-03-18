@@ -3,7 +3,8 @@
 // 変更後は npm run typecheck で型生成を実行
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "your-project-name", // プロジェクト名(なんでもいい)
+  "name": "43-ad-brain",
+  "account_id": "1bbcb090d5959f2716fa8ba520b10f14",
   "compatibility_date": "2025-04-04",
   "main": "./worker.ts",
   "d1_databases": [
@@ -17,7 +18,7 @@
   "r2_buckets": [
     {
       "binding": "R2",
-      "bucket_name": "your-r2-name" // Cloudflare上のR2バケット名と一致させる
+      "bucket_name": "43-ad-brain"
     }
   ]
 }

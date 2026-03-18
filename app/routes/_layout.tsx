@@ -1,18 +1,15 @@
 import { NavLink, Outlet } from "react-router";
 
 const links = [
-  { to: "/", label: "Home" },
   { to: "/creatives", label: "Creatives" },
-  { to: "/demo", label: "Demo" },
-  { to: "/about", label: "About" },
 ];
 
 export default function Layout() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="border-b border-muted px-6 py-4 flex items-center justify-between">
-        <a href="/" className="text-xs tracking-[0.3em] text-muted-foreground hover:text-foreground transition-colors">
-          WADO SAAS KIT
+        <a href="/" className="text-xl font-bold tracking-[0.3em] text-muted-foreground hover:text-foreground transition-colors">
+          43 AD BRAIN
         </a>
         <nav className="flex gap-6">
           {links.map(({ to, label }) => (
