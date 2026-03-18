@@ -13,8 +13,8 @@ import {
   Button,
   Chip,
   Pagination,
-  SortDescriptor,
 } from "@heroui/react";
+import type { SortDescriptor } from "@heroui/react";
 
 export const loader = async ({ context }: Route.LoaderArgs) => {
   const db = createDb(context.cloudflare.env.DB);
