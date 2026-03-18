@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [
     cloudflare({
       viteEnvironment: { name: "ssr" },
-      remoteBindings: false, //
+      remoteBindings: false,
     }),
     tailwindcss(),
     reactRouter(),
