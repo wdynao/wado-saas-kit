@@ -30,15 +30,6 @@ export default function Layout() {
       <main className="flex-1 flex items-center justify-center">
         <Outlet />
       </main>
-
-      <footer className="border-t border-muted px-6 py-4 text-center">
-        <a
-          href="https://github.com/wdynao"
-          className="text-xs tracking-[0.3em] text-muted-foreground hover:text-foreground transition-colors"
-        >
-          github.com/wdynao
-        </a>
-      </footer>
     </div>
   );
 }

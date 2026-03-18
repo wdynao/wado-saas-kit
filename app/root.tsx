@@ -54,8 +54,6 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const is404 = isRouteErrorResponse(error) && error.status === 404;
   return (
     <main className="min-h-screen flex flex-col items-center justify-center text-center px-6 bg-background">
-      <a href="https://github.com/wdynao" className="text-xs tracking-[0.3em] text-muted-foreground mb-2">https://github.com/wdynao</a>
-      <h2 className="text-lg font-medium text-foreground/70 tracking-widest mb-12">WADO SAAS KIT</h2>
       <h1 className="text-[10rem] font-bold leading-none text-primary">{is404 ? "404" : "ERR"}</h1>
       <p className="mt-6 text-muted-foreground">{is404 ? "Page not found." : "Something went wrong."}</p>
     </main>

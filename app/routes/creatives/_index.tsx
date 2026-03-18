@@ -1,6 +1,7 @@
 import type { Route } from "./+types/_index";
 import { createDb, creatives, crMetrics, crTags, tags } from "~/infra/database";
 import { eq, desc, sql } from "drizzle-orm";
+import React from "react";
 import {
   Table,
   TableHeader,
@@ -8,8 +9,11 @@ import {
   TableBody,
   TableRow,
   TableCell,
+  Input,
+  Button,
   Chip,
-  Image,
+  Pagination,
+  SortDescriptor,
 } from "@heroui/react";
 
 export const loader = async ({ context }: Route.LoaderArgs) => {
@@ -78,109 +82,264 @@ type Creative = {
   tags: Array<{ axis: string; value: string }>;
 };
 
+const columns = [
+  { name: "サムネイル", uid: "thumbnail" },
+  { name: "CR名", uid: "crName", sortable: true },
+  { name: "配信期間", uid: "period" },
+  { name: "imp", uid: "imp", sortable: true },
+  { name: "click", uid: "click", sortable: true },
+  { name: "CV", uid: "cv", sortable: true },
+  { name: "CTR", uid: "ctr", sortable: true },
+  { name: "CVR", uid: "cvr", sortable: true },
+  { name: "タグ", uid: "tags" },
+];
+
 // タグの色を軸名で分ける
-const tagColors: Record<string, "primary" | "secondary" | "success" | "warning" | "danger" | "default"> = {
+const tagColorMap: Record<string, "primary" | "secondary" | "success" | "warning" | "danger" | "default"> = {
   "大カテゴリ": "primary",
   "中カテゴリ": "secondary",
   "背景（場所）": "success",
   "背景（テイスト）": "success",
-  "背景（パターン）": "success",
-  "背景（カラー）": "success",
-  "背景（素材）": "success",
-  "枠": "warning",
-  "エフェクト": "danger",
-  "画像内テキスト": "default",
-  "フォント": "default",
-  "フォントカラー": "default",
-  "ロゴ": "warning",
+  "エフェクト": "warning",
+  "ロゴ": "danger",
   "CTA": "danger",
 };
 
 function getTagColor(axis: string): "primary" | "secondary" | "success" | "warning" | "danger" | "default" {
-  return tagColors[axis] ?? "default";
+  return tagColorMap[axis] ?? "default";
 }
 
-const columns = [
-  { key: "thumbnail", label: "サムネイル" },
-  { key: "name", label: "CR名" },
-  { key: "period", label: "配信期間" },
-  { key: "imp", label: "imp" },
-  { key: "click", label: "click" },
-  { key: "cv", label: "CV" },
-  { key: "ctr", label: "CTR" },
-  { key: "cvr", label: "CVR" },
-  { key: "tags", label: "タグ" },
-];
+const SearchIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    focusable="false"
+    height="1em"
+    role="presentation"
+    viewBox="0 0 24 24"
+    width="1em"
+    {...props}
+  >
+    <path
+      d="M11.5 21C16.7467 21 21 16.7467 21 11.5C21 6.25329 16.7467 2 11.5 2C6.25329 2 2 6.25329 2 11.5C2 16.7467 6.25329 21 11.5 21Z"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+    />
+    <path
+      d="M22 22L20 20"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+    />
+  </svg>
+);
 
 export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const { creatives } = loaderData;
+
+  const [filterValue, setFilterValue] = React.useState("");
+  const [rowsPerPage, setRowsPerPage] = React.useState(10);
+  const [sortDescriptor, setSortDescriptor] = React.useState<SortDescriptor>({
+    column: "ctr",
+    direction: "descending",
+  });
+  const [page, setPage] = React.useState(1);
+
+  const hasSearchFilter = Boolean(filterValue);
+
+  const filteredItems = React.useMemo(() => {
+    let filtered = [...creatives];
+
+    if (hasSearchFilter) {
+      filtered = filtered.filter((cr) =>
+        cr.crName.toLowerCase().includes(filterValue.toLowerCase())
+      );
+    }
+
+    return filtered;
+  }, [creatives, filterValue, hasSearchFilter]);
+
+  const pages = Math.ceil(filteredItems.length / rowsPerPage) || 1;
+
+  const items = React.useMemo(() => {
+    const start = (page - 1) * rowsPerPage;
+    const end = start + rowsPerPage;
+    return filteredItems.slice(start, end);
+  }, [page, filteredItems, rowsPerPage]);
+
+  const sortedItems = React.useMemo(() => {
+    return [...items].sort((a, b) => {
+      const column = sortDescriptor.column as keyof Creative;
+      const first = a[column];
+      const second = b[column];
+
+      let cmp = 0;
+      if (typeof first === "number" && typeof second === "number") {
+        cmp = first < second ? -1 : first > second ? 1 : 0;
+      } else if (typeof first === "string" && typeof second === "string") {
+        cmp = first.localeCompare(second);
+      }
+
+      return sortDescriptor.direction === "descending" ? -cmp : cmp;
+    });
+  }, [sortDescriptor, items]);
+
+  const renderCell = React.useCallback((cr: Creative, columnKey: string) => {
+    switch (columnKey) {
+      case "thumbnail":
+        return (
+          <div className="w-16 h-16 bg-default-100 flex items-center justify-center overflow-hidden rounded">
+            {cr.imageUrl ? (
+              <img src={cr.imageUrl} alt={cr.crName} className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-xs text-default-400">No Image</span>
+            )}
+          </div>
+        );
+      case "crName":
+        return (
+          <div className="max-w-[200px]">
+            <p className="font-medium truncate">{cr.crName}</p>
+            <p className="text-xs text-default-400">{cr.dataSource}</p>
+          </div>
+        );
+      case "period":
+        return (
+          <span className="text-sm">
+            {cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}
+          </span>
+        );
+      case "imp":
+        return <span className="tabular-nums">{cr.imp.toLocaleString()}</span>;
+      case "click":
+        return <span className="tabular-nums">{cr.click.toLocaleString()}</span>;
+      case "cv":
+        return <span className="tabular-nums">{cr.cv.toLocaleString()}</span>;
+      case "ctr":
+        return <span className="tabular-nums font-medium">{cr.ctr.toFixed(2)}%</span>;
+      case "cvr":
+        return <span className="tabular-nums font-medium">{cr.cvr.toFixed(2)}%</span>;
+      case "tags":
+        return (
+          <div className="flex flex-wrap gap-1 max-w-[250px]">
+            {cr.tags.map((tag, i) => (
+              <Chip key={i} size="sm" color={getTagColor(tag.axis)} variant="flat">
+                {tag.value}
+              </Chip>
+            ))}
+          </div>
+        );
+      default:
+        return null;
+    }
+  }, []);
+
+  const onSearchChange = React.useCallback((value?: string) => {
+    if (value) {
+      setFilterValue(value);
+      setPage(1);
+    } else {
+      setFilterValue("");
+    }
+  }, []);
+
+  const onClear = React.useCallback(() => {
+    setFilterValue("");
+    setPage(1);
+  }, []);
+
+  const onRowsPerPageChange = React.useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    setRowsPerPage(Number(e.target.value));
+    setPage(1);
+  }, []);
+
+  const topContent = React.useMemo(() => {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-between gap-3 items-end">
+          <Input
+            isClearable
+            className="w-full sm:max-w-[44%]"
+            placeholder="CR名で検索..."
+            startContent={<SearchIcon />}
+            value={filterValue}
+            onClear={onClear}
+            onValueChange={onSearchChange}
+          />
+        </div>
+        <div className="flex justify-between items-center">
+          <span className="text-default-400 text-small">全 {creatives.length} 件</span>
+          <label className="flex items-center text-default-400 text-small">
+            表示件数:
+            <select
+              className="bg-transparent outline-none text-default-400 text-small ml-2"
+              onChange={onRowsPerPageChange}
+              value={rowsPerPage}
+            >
+              <option value="5">5</option>
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    );
+  }, [filterValue, creatives.length, onSearchChange, onClear, onRowsPerPageChange, rowsPerPage]);
+
+  const bottomContent = React.useMemo(() => {
+    return (
+      <div className="py-2 px-2 flex justify-between items-center">
+        <span className="text-small text-default-400">
+          {filteredItems.length} 件中 {(page - 1) * rowsPerPage + 1} - {Math.min(page * rowsPerPage, filteredItems.length)} 件表示
+        </span>
+        <Pagination
+          isCompact
+          showControls
+          showShadow
+          color="primary"
+          page={page}
+          total={pages}
+          onChange={setPage}
+        />
+      </div>
+    );
+  }, [page, pages, filteredItems.length, rowsPerPage]);
 
   return (
     <div className="w-full max-w-[1400px] mx-auto px-6 py-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold">クリエイティブ一覧</h1>
-        <p className="text-sm text-default-500 mt-1">{creatives.length}件</p>
       </div>
 
-      <Table aria-label="クリエイティブ一覧">
+      <Table
+        isHeaderSticky
+        aria-label="クリエイティブ一覧"
+        bottomContent={bottomContent}
+        bottomContentPlacement="outside"
+        sortDescriptor={sortDescriptor}
+        topContent={topContent}
+        topContentPlacement="outside"
+        onSortChange={setSortDescriptor}
+      >
         <TableHeader columns={columns}>
           {(column) => (
             <TableColumn
-              key={column.key}
-              align={["imp", "click", "cv", "ctr", "cvr"].includes(column.key) ? "end" : "start"}
+              key={column.uid}
+              align={["imp", "click", "cv", "ctr", "cvr"].includes(column.uid) ? "end" : "start"}
+              allowsSorting={column.sortable}
             >
-              {column.label}
+              {column.name}
             </TableColumn>
           )}
         </TableHeader>
-        <TableBody items={creatives} emptyContent="クリエイティブがありません">
-          {(cr: Creative) => (
-            <TableRow key={cr.crId}>
-              <TableCell>
-                <Image
-                  src={cr.imageUrl ?? undefined}
-                  alt={cr.crName}
-                  width={64}
-                  height={64}
-                  className="object-cover"
-                  fallbackSrc="https://via.placeholder.com/64"
-                />
-              </TableCell>
-              <TableCell>
-                <div className="max-w-[200px]">
-                  <p className="font-medium truncate">{cr.crName}</p>
-                  <p className="text-xs text-default-500">{cr.dataSource}</p>
-                </div>
-              </TableCell>
-              <TableCell>
-                <span className="text-sm">
-                  {cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}
-                </span>
-              </TableCell>
-              <TableCell>
-                <span className="tabular-nums">{cr.imp.toLocaleString()}</span>
-              </TableCell>
-              <TableCell>
-                <span className="tabular-nums">{cr.click.toLocaleString()}</span>
-              </TableCell>
-              <TableCell>
-                <span className="tabular-nums">{cr.cv.toLocaleString()}</span>
-              </TableCell>
-              <TableCell>
-                <span className="tabular-nums font-medium">{cr.ctr.toFixed(2)}%</span>
-              </TableCell>
-              <TableCell>
-                <span className="tabular-nums font-medium">{cr.cvr.toFixed(2)}%</span>
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-wrap gap-1 max-w-[250px]">
-                  {cr.tags.map((tag, i) => (
-                    <Chip key={i} size="sm" color={getTagColor(tag.axis)} variant="flat">
-                      {tag.value}
-                    </Chip>
-                  ))}
-                </div>
-              </TableCell>
+        <TableBody emptyContent="クリエイティブがありません" items={sortedItems}>
+          {(item) => (
+            <TableRow key={item.crId}>
+              {(columnKey) => <TableCell>{renderCell(item, columnKey as string)}</TableCell>}
             </TableRow>
           )}
         </TableBody>
