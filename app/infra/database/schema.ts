@@ -9,6 +9,7 @@ export const creatives = sqliteTable("creatives", {
   imageUrl: text("image_url"),
   deliveryStartDate: text("delivery_start_date"),
   deliveryEndDate: text("delivery_end_date"),
+  medium: text("medium"),
 }, (table) => [
   index("idx_creatives_delivery").on(table.deliveryStartDate, table.deliveryEndDate),
 ]);

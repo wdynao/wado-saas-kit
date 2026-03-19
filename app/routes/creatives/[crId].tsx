@@ -3,7 +3,7 @@ import { createDb, creatives, crMetrics, crTags, tags } from "~/infra/database";
 import { eq, sql } from "drizzle-orm";
 import { Card, CardBody, CardHeader, Chip, Divider } from "@heroui/react";
 import { Link } from "react-router";
-import { ArrowLeft, Calendar, Database, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Calendar, Database, Image as ImageIcon, Globe } from "lucide-react";
 
 export const loader = async ({ context, params }: Route.LoaderArgs) => {
   const db = createDb(context.cloudflare.env.DB);
@@ -18,6 +18,7 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
       imageUrl: creatives.imageUrl,
       deliveryStartDate: creatives.deliveryStartDate,
       deliveryEndDate: creatives.deliveryEndDate,
+      medium: creatives.medium,
       imp: sql<number>`COALESCE(SUM(${crMetrics.imp}), 0)`,
       click: sql<number>`COALESCE(SUM(${crMetrics.click}), 0)`,
       cv: sql<number>`COALESCE(SUM(${crMetrics.cv}), 0)`,
@@ -133,6 +134,12 @@ export default function CreativeDetail({ loaderData }: Route.ComponentProps) {
                   <Database size={14} />
                   <span>{creative.dataSource}</span>
                 </div>
+                {creative.medium && (
+                  <div className="flex items-center gap-2">
+                    <Globe size={14} />
+                    <span>{creative.medium}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <ImageIcon size={14} />
                   <span>{creative.mediaType}</span>

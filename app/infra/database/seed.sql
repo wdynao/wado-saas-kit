@@ -1,11 +1,11 @@
 -- クリエイティブ
-INSERT INTO creatives (cr_id, cr_name, media_type, data_source, image_url, delivery_start_date, delivery_end_date) VALUES
-('g534', '超高額カード 純金製 青眼の白龍(20thANNIVERSARYGOLDEDITION)入', 'image', 'インフォイド', '/api/images?path=creatives/g534.png', '2026-03-05', '2026-03-13'),
-('g532', '超高額カード ミュウきらデルタ種(1ED)【★】(015/068)', 'image', 'インフォイド', '/api/images?path=creatives/g532.png', '2026-03-05', '2026-03-13'),
-('g541', '[高騰中!?] Pikachu with Grey Felt Hat(未開封ゴッホピカチュウ)', 'image', 'インフォイド', '/api/images?path=creatives/g541.png', '2026-03-05', '2026-03-13'),
-('g537', '超高額カード ひかるリザードン [☆] (旧裏)', 'image', 'インフォイド', '/api/images?path=creatives/g537.png', '2026-03-05', '2026-03-13'),
-('g536', '超高額カード ブラッキー☆【】(026/PLAY)', 'image', 'インフォイド', '/api/images?path=creatives/g536.png', '2026-03-05', '2026-03-13'),
-('g535', '超高額カード ピカチュウ純金製カード(20周年記念)', 'image', 'インフォイド', '/api/images?path=creatives/g535.png', '2026-03-05', '2026-03-13');
+INSERT INTO creatives (cr_id, cr_name, media_type, data_source, image_url, delivery_start_date, delivery_end_date, medium) VALUES
+('g534', '超高額カード 純金製 青眼の白龍(20thANNIVERSARYGOLDEDITION)入', 'image', 'インフォイド', '/api/images?path=creatives/g534.png', '2026-03-05', '2026-03-13', 'メルカリ'),
+('g532', '超高額カード ミュウきらデルタ種(1ED)【★】(015/068)', 'image', 'インフォイド', '/api/images?path=creatives/g532.png', '2026-03-05', '2026-03-13', 'メルカリ'),
+('g541', '[高騰中!?] Pikachu with Grey Felt Hat(未開封ゴッホピカチュウ)', 'image', 'インフォイド', '/api/images?path=creatives/g541.png', '2026-03-05', '2026-03-13', 'メルカリ'),
+('g537', '超高額カード ひかるリザードン [☆] (旧裏)', 'image', 'インフォイド', '/api/images?path=creatives/g537.png', '2026-03-05', '2026-03-13', 'メルカリ'),
+('g536', '超高額カード ブラッキー☆【】(026/PLAY)', 'image', 'インフォイド', '/api/images?path=creatives/g536.png', '2026-03-05', '2026-03-13', 'メルカリ'),
+('g535', '超高額カード ピカチュウ純金製カード(20周年記念)', 'image', 'インフォイド', '/api/images?path=creatives/g535.png', '2026-03-05', '2026-03-13', 'メルカリ');
 
 -- メトリクス（日次データ）
 INSERT INTO cr_metrics (cr_id, metrics_date, imp, click, cv, cost, ctr, cpc, cvr, cpa, roas) VALUES

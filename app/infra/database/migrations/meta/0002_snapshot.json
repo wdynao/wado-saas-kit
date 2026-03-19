@@ -1,0 +1,371 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "8e9b6b73-03b2-42a1-a578-3b774768e436",
+  "prevId": "74c05f54-0ccc-4277-8232-774979b4e958",
+  "tables": {
+    "cr_metrics": {
+      "name": "cr_metrics",
+      "columns": {
+        "metrics_id": {
+          "name": "metrics_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "cr_id": {
+          "name": "cr_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "metrics_date": {
+          "name": "metrics_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "imp": {
+          "name": "imp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "click": {
+          "name": "click",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cv": {
+          "name": "cv",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cost": {
+          "name": "cost",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ctr": {
+          "name": "ctr",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cpc": {
+          "name": "cpc",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cvr": {
+          "name": "cvr",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cpa": {
+          "name": "cpa",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "roas": {
+          "name": "roas",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_cr_metrics_cr_id": {
+          "name": "idx_cr_metrics_cr_id",
+          "columns": [
+            "cr_id"
+          ],
+          "isUnique": false
+        },
+        "idx_cr_metrics_ctr": {
+          "name": "idx_cr_metrics_ctr",
+          "columns": [
+            "ctr"
+          ],
+          "isUnique": false
+        },
+        "idx_cr_metrics_cvr": {
+          "name": "idx_cr_metrics_cvr",
+          "columns": [
+            "cvr"
+          ],
+          "isUnique": false
+        },
+        "idx_cr_metrics_imp": {
+          "name": "idx_cr_metrics_imp",
+          "columns": [
+            "imp"
+          ],
+          "isUnique": false
+        },
+        "idx_cr_metrics_cpa": {
+          "name": "idx_cr_metrics_cpa",
+          "columns": [
+            "cpa"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "cr_metrics_cr_id_creatives_cr_id_fk": {
+          "name": "cr_metrics_cr_id_creatives_cr_id_fk",
+          "tableFrom": "cr_metrics",
+          "tableTo": "creatives",
+          "columnsFrom": [
+            "cr_id"
+          ],
+          "columnsTo": [
+            "cr_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "cr_tags": {
+      "name": "cr_tags",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "cr_id": {
+          "name": "cr_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tag_id": {
+          "name": "tag_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "analyzed_at": {
+          "name": "analyzed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_cr_tags_cr_id": {
+          "name": "idx_cr_tags_cr_id",
+          "columns": [
+            "cr_id"
+          ],
+          "isUnique": false
+        },
+        "idx_cr_tags_tag_id": {
+          "name": "idx_cr_tags_tag_id",
+          "columns": [
+            "tag_id"
+          ],
+          "isUnique": false
+        },
+        "uq_cr_tag": {
+          "name": "uq_cr_tag",
+          "columns": [
+            "cr_id",
+            "tag_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "cr_tags_cr_id_creatives_cr_id_fk": {
+          "name": "cr_tags_cr_id_creatives_cr_id_fk",
+          "tableFrom": "cr_tags",
+          "tableTo": "creatives",
+          "columnsFrom": [
+            "cr_id"
+          ],
+          "columnsTo": [
+            "cr_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cr_tags_tag_id_tags_tag_id_fk": {
+          "name": "cr_tags_tag_id_tags_tag_id_fk",
+          "tableFrom": "cr_tags",
+          "tableTo": "tags",
+          "columnsFrom": [
+            "tag_id"
+          ],
+          "columnsTo": [
+            "tag_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "creatives": {
+      "name": "creatives",
+      "columns": {
+        "cr_id": {
+          "name": "cr_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cr_name": {
+          "name": "cr_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "media_type": {
+          "name": "media_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data_source": {
+          "name": "data_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "delivery_start_date": {
+          "name": "delivery_start_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "delivery_end_date": {
+          "name": "delivery_end_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "medium": {
+          "name": "medium",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_creatives_delivery": {
+          "name": "idx_creatives_delivery",
+          "columns": [
+            "delivery_start_date",
+            "delivery_end_date"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "tags": {
+      "name": "tags",
+      "columns": {
+        "tag_id": {
+          "name": "tag_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "axis_name": {
+          "name": "axis_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value_name": {
+          "name": "value_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "media_type": {
+          "name": "media_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_tags_axis_name": {
+          "name": "idx_tags_axis_name",
+          "columns": [
+            "axis_name"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

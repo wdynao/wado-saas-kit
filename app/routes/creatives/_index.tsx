@@ -16,9 +16,11 @@ import {
   Card,
   CardBody,
   ButtonGroup,
+  Select,
+  SelectItem,
 } from "@heroui/react";
 import type { SortDescriptor } from "@heroui/react";
-import { Search, List, LayoutGrid } from "lucide-react";
+import { Search, List, LayoutGrid, Filter, X } from "lucide-react";
 import { useNavigate } from "react-router";
 
 export const loader = async ({ context }: Route.LoaderArgs) => {
@@ -33,6 +35,7 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
       imageUrl: creatives.imageUrl,
       deliveryStartDate: creatives.deliveryStartDate,
       deliveryEndDate: creatives.deliveryEndDate,
+      medium: creatives.medium,
       imp: sql<number>`COALESCE(SUM(${crMetrics.imp}), 0)`,
       click: sql<number>`COALESCE(SUM(${crMetrics.click}), 0)`,
       cv: sql<number>`COALESCE(SUM(${crMetrics.cv}), 0)`,
@@ -65,11 +68,37 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
     return acc;
   }, {});
 
+  // タグマスタ一覧を取得（フィルター用）
+  const allTags = await db
+    .select({
+      axisName: tags.axisName,
+      valueName: tags.valueName,
+    })
+    .from(tags)
+    .orderBy(tags.axisName, tags.valueName);
+
+  // 軸ごとにタグをグループ化
+  const tagsByAxis = allTags.reduce<Record<string, string[]>>((acc, tag) => {
+    if (!acc[tag.axisName]) {
+      acc[tag.axisName] = [];
+    }
+    acc[tag.axisName].push(tag.valueName);
+    return acc;
+  }, {});
+
+  // 媒体一覧を取得
+  const mediaList = await db
+    .selectDistinct({ medium: creatives.medium })
+    .from(creatives)
+    .where(sql`${creatives.medium} IS NOT NULL`);
+
   return {
     creatives: creativesWithMetrics.map((cr) => ({
       ...cr,
       tags: tagsByCrId[cr.crId] ?? [],
     })),
+    tagsByAxis,
+    mediaList: mediaList.map((m) => m.medium).filter((m): m is string => m !== null),
   };
 };
 
@@ -81,6 +110,7 @@ type Creative = {
   imageUrl: string | null;
   deliveryStartDate: string | null;
   deliveryEndDate: string | null;
+  medium: string | null;
   imp: number;
   click: number;
   cv: number;
@@ -98,7 +128,7 @@ type ViewMode = "list" | "grid";
 const columns = [
   { name: "サムネイル", uid: "thumbnail" },
   { name: "CR名", uid: "crName", sortable: true },
-  { name: "配信期間", uid: "period" },
+  { name: "媒体", uid: "medium", sortable: true },
   { name: "imp", uid: "imp", sortable: true },
   { name: "click", uid: "click", sortable: true },
   { name: "CV", uid: "cv", sortable: true },
@@ -108,6 +138,7 @@ const columns = [
   { name: "CPC", uid: "cpc", sortable: true },
   { name: "ROAS", uid: "roas", sortable: true },
   { name: "タグ", uid: "tags" },
+  { name: "配信期間", uid: "deliveryStartDate", sortable: true },
 ];
 
 const tagColorMap: Record<string, "primary" | "secondary" | "success" | "warning" | "danger" | "default"> = {
@@ -133,7 +164,7 @@ function getTagColor(axis: string): "primary" | "secondary" | "success" | "warni
 
 
 export default function CreativeList({ loaderData }: Route.ComponentProps) {
-  const { creatives } = loaderData;
+  const { creatives, tagsByAxis, mediaList } = loaderData;
   const navigate = useNavigate();
 
   const [viewMode, setViewMode] = React.useState<ViewMode>("list");
@@ -144,18 +175,56 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
     direction: "descending",
   });
   const [page, setPage] = React.useState(1);
+  const [showFilters, setShowFilters] = React.useState(false);
+  const [selectedTags, setSelectedTags] = React.useState<Record<string, string[]>>({});
+  const [selectedMedia, setSelectedMedia] = React.useState<string[]>([]);
 
   const hasSearchFilter = Boolean(filterValue);
+  const hasActiveFilters = React.useMemo(() => {
+    return Object.values(selectedTags).some(tags => tags.length > 0) || selectedMedia.length > 0;
+  }, [selectedTags, selectedMedia]);
+
+  const updateTagFilter = (axis: string, values: string[]) => {
+    setSelectedTags(prev => ({
+      ...prev,
+      [axis]: values,
+    }));
+    setPage(1);
+  };
+
+  const clearAllFilters = () => {
+    setSelectedTags({});
+    setSelectedMedia([]);
+    setFilterValue("");
+    setPage(1);
+  };
 
   const filteredItems = React.useMemo(() => {
     let filtered = [...creatives];
+
+    // テキスト検索フィルター
     if (hasSearchFilter) {
       filtered = filtered.filter((cr) =>
         cr.crName.toLowerCase().includes(filterValue.toLowerCase())
       );
     }
+
+    // 媒体フィルター
+    if (selectedMedia.length > 0) {
+      filtered = filtered.filter((cr) => cr.medium && selectedMedia.includes(cr.medium));
+    }
+
+    // タグフィルター
+    for (const [axis, values] of Object.entries(selectedTags)) {
+      if (values.length > 0) {
+        filtered = filtered.filter((cr) =>
+          cr.tags.some((tag) => tag.axis === axis && values.includes(tag.value))
+        );
+      }
+    }
+
     return filtered;
-  }, [creatives, filterValue, hasSearchFilter]);
+  }, [creatives, filterValue, hasSearchFilter, selectedTags, selectedMedia]);
 
   const pages = Math.ceil(filteredItems.length / rowsPerPage) || 1;
 
@@ -199,8 +268,14 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
             <p className="text-xs text-default-400">{cr.dataSource}</p>
           </div>
         );
-      case "period":
-        return <span className="text-sm">{cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}</span>;
+      case "medium":
+        return <span className="text-sm whitespace-nowrap">{cr.medium ?? "-"}</span>;
+      case "deliveryStartDate":
+        return (
+          <span className="text-sm whitespace-nowrap">
+            {cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}
+          </span>
+        );
       case "imp":
         return <span className="tabular-nums">{cr.imp.toLocaleString()}</span>;
       case "click":
@@ -254,35 +329,149 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const topContent = React.useMemo(() => {
     return (
       <div className="flex flex-col gap-4">
-        <div className="flex justify-between gap-3 items-end">
-          <Input
-            isClearable
-            className="w-full sm:max-w-[44%]"
-            placeholder="CR名で検索..."
-            startContent={<Search size={16} />}
-            value={filterValue}
-            onClear={onClear}
-            onValueChange={onSearchChange}
-          />
+        <div className="flex justify-between gap-3 items-center">
+          <div className="flex gap-2 items-center flex-1">
+            <Button
+              variant={showFilters ? "solid" : "bordered"}
+              startContent={<Filter size={16} />}
+              onPress={() => setShowFilters(!showFilters)}
+            >
+              絞り込み
+              {hasActiveFilters && (
+                <Chip size="sm" color="primary" className="ml-1">
+                  ON
+                </Chip>
+              )}
+            </Button>
+            <Input
+              isClearable
+              className="w-full sm:max-w-[44%]"
+              placeholder="CR名で検索..."
+              startContent={<Search size={16} />}
+              value={filterValue}
+              onClear={onClear}
+              onValueChange={onSearchChange}
+            />
+          </div>
           <ButtonGroup>
-            <Button
-              isIconOnly
-              variant={viewMode === "list" ? "solid" : "bordered"}
-              onPress={() => setViewMode("list")}
-            >
-              <List size={16} />
-            </Button>
-            <Button
-              isIconOnly
-              variant={viewMode === "grid" ? "solid" : "bordered"}
-              onPress={() => setViewMode("grid")}
-            >
-              <LayoutGrid size={16} />
-            </Button>
-          </ButtonGroup>
+              <Button
+                isIconOnly
+                variant={viewMode === "list" ? "solid" : "bordered"}
+                onPress={() => setViewMode("list")}
+              >
+                <List size={16} />
+              </Button>
+              <Button
+                isIconOnly
+                variant={viewMode === "grid" ? "solid" : "bordered"}
+                onPress={() => setViewMode("grid")}
+              >
+                <LayoutGrid size={16} />
+              </Button>
+            </ButtonGroup>
         </div>
+
+        {showFilters && (
+          <Card shadow="sm">
+            <CardBody className="py-3 px-4 gap-4">
+              {hasActiveFilters && (
+                <div className="flex justify-end">
+                  <Button size="sm" variant="light" color="danger" startContent={<X size={14} />} onPress={clearAllFilters}>
+                    クリア
+                  </Button>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                {/* 選択中のフィルターをチップで表示 */}
+                {hasActiveFilters && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedMedia.map((medium) => (
+                      <Chip
+                        key={`medium-${medium}`}
+                        size="sm"
+                        color="secondary"
+                        variant="flat"
+                        onClose={() => {
+                          setSelectedMedia(selectedMedia.filter((m) => m !== medium));
+                          setPage(1);
+                        }}
+                      >
+                        媒体: {medium}
+                      </Chip>
+                    ))}
+                    {Object.entries(selectedTags).flatMap(([axis, values]) =>
+                      values.map((value) => (
+                        <Chip
+                          key={`${axis}-${value}`}
+                          size="sm"
+                          color={getTagColor(axis)}
+                          variant="flat"
+                          onClose={() => {
+                            const updated = selectedTags[axis].filter((v) => v !== value);
+                            updateTagFilter(axis, updated);
+                          }}
+                        >
+                          {value}
+                        </Chip>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {/* 媒体フィルター */}
+                <div className="flex gap-2 items-center">
+                  <Select
+                    label="媒体"
+                    size="sm"
+                    selectionMode="multiple"
+                    selectedKeys={new Set(selectedMedia)}
+                    onSelectionChange={(keys) => {
+                      setSelectedMedia(Array.from(keys) as string[]);
+                      setPage(1);
+                    }}
+                    className="max-w-[200px]"
+                    classNames={{
+                      trigger: "min-h-10",
+                    }}
+                  >
+                    {mediaList.map((medium) => (
+                      <SelectItem key={medium}>{medium}</SelectItem>
+                    ))}
+                  </Select>
+                </div>
+
+                {/* 軸ごとのドロップダウン */}
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                  {Object.entries(tagsByAxis).map(([axis, values]) => (
+                    <Select
+                      key={axis}
+                      label={axis}
+                      size="sm"
+                      selectionMode="multiple"
+                      selectedKeys={new Set(selectedTags[axis] ?? [])}
+                      onSelectionChange={(keys) => updateTagFilter(axis, Array.from(keys) as string[])}
+                      classNames={{
+                        trigger: "min-h-10",
+                      }}
+                    >
+                      {values.map((value) => (
+                        <SelectItem key={value}>{value}</SelectItem>
+                      ))}
+                    </Select>
+                  ))}
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+        )}
+
         <div className="flex justify-between items-center">
-          <span className="text-default-400 text-small">全 {creatives.length} 件</span>
+          <span className="text-default-400 text-small">
+            {filteredItems.length === creatives.length
+              ? `全 ${creatives.length} 件`
+              : `${filteredItems.length} 件ヒット / 全 ${creatives.length} 件`}
+          </span>
           <label className="flex items-center text-default-400 text-small">
             表示件数:
             <select
@@ -299,7 +488,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
     );
-  }, [filterValue, creatives.length, onSearchChange, onClear, onRowsPerPageChange, rowsPerPage, viewMode]);
+  }, [filterValue, creatives.length, filteredItems.length, onSearchChange, onClear, onRowsPerPageChange, rowsPerPage, viewMode, showFilters, hasActiveFilters, selectedTags, tagsByAxis, clearAllFilters, updateTagFilter, selectedMedia, mediaList]);
 
   const bottomContent = React.useMemo(() => {
     return (
