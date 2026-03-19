@@ -14,4 +14,7 @@ export default defineConfig({
     reactRouter(),
     tsconfigPaths(),
   ],
+  ssr: {
+    noExternal: ["lucide-react"],
+  },
 });

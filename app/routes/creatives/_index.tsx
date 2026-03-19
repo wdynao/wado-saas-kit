@@ -13,8 +13,12 @@ import {
   Button,
   Chip,
   Pagination,
+  Card,
+  CardBody,
+  ButtonGroup,
 } from "@heroui/react";
 import type { SortDescriptor } from "@heroui/react";
+import { Search, List, LayoutGrid } from "lucide-react";
 
 export const loader = async ({ context }: Route.LoaderArgs) => {
   const db = createDb(context.cloudflare.env.DB);
@@ -82,6 +86,8 @@ type Creative = {
   tags: Array<{ axis: string; value: string }>;
 };
 
+type ViewMode = "list" | "grid";
+
 const columns = [
   { name: "サムネイル", uid: "thumbnail" },
   { name: "CR名", uid: "crName", sortable: true },
@@ -94,7 +100,6 @@ const columns = [
   { name: "タグ", uid: "tags" },
 ];
 
-// タグの色を軸名で分ける
 const tagColorMap: Record<string, "primary" | "secondary" | "success" | "warning" | "danger" | "default"> = {
   "大カテゴリ": "primary",
   "中カテゴリ": "secondary",
@@ -109,37 +114,11 @@ function getTagColor(axis: string): "primary" | "secondary" | "success" | "warni
   return tagColorMap[axis] ?? "default";
 }
 
-const SearchIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg
-    aria-hidden="true"
-    fill="none"
-    focusable="false"
-    height="1em"
-    role="presentation"
-    viewBox="0 0 24 24"
-    width="1em"
-    {...props}
-  >
-    <path
-      d="M11.5 21C16.7467 21 21 16.7467 21 11.5C21 6.25329 16.7467 2 11.5 2C6.25329 2 2 6.25329 2 11.5C2 16.7467 6.25329 21 11.5 21Z"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-    />
-    <path
-      d="M22 22L20 20"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-    />
-  </svg>
-);
 
 export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const { creatives } = loaderData;
 
+  const [viewMode, setViewMode] = React.useState<ViewMode>("list");
   const [filterValue, setFilterValue] = React.useState("");
   const [rowsPerPage, setRowsPerPage] = React.useState(10);
   const [sortDescriptor, setSortDescriptor] = React.useState<SortDescriptor>({
@@ -152,13 +131,11 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
 
   const filteredItems = React.useMemo(() => {
     let filtered = [...creatives];
-
     if (hasSearchFilter) {
       filtered = filtered.filter((cr) =>
         cr.crName.toLowerCase().includes(filterValue.toLowerCase())
       );
     }
-
     return filtered;
   }, [creatives, filterValue, hasSearchFilter]);
 
@@ -175,14 +152,12 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
       const column = sortDescriptor.column as keyof Creative;
       const first = a[column];
       const second = b[column];
-
       let cmp = 0;
       if (typeof first === "number" && typeof second === "number") {
         cmp = first < second ? -1 : first > second ? 1 : 0;
       } else if (typeof first === "string" && typeof second === "string") {
         cmp = first.localeCompare(second);
       }
-
       return sortDescriptor.direction === "descending" ? -cmp : cmp;
     });
   }, [sortDescriptor, items]);
@@ -207,11 +182,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
           </div>
         );
       case "period":
-        return (
-          <span className="text-sm">
-            {cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}
-          </span>
-        );
+        return <span className="text-sm">{cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}</span>;
       case "imp":
         return <span className="tabular-nums">{cr.imp.toLocaleString()}</span>;
       case "click":
@@ -264,11 +235,27 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
             isClearable
             className="w-full sm:max-w-[44%]"
             placeholder="CR名で検索..."
-            startContent={<SearchIcon />}
+            startContent={<Search size={16} />}
             value={filterValue}
             onClear={onClear}
             onValueChange={onSearchChange}
           />
+          <ButtonGroup>
+            <Button
+              isIconOnly
+              variant={viewMode === "list" ? "solid" : "bordered"}
+              onPress={() => setViewMode("list")}
+            >
+              <List size={16} />
+            </Button>
+            <Button
+              isIconOnly
+              variant={viewMode === "grid" ? "solid" : "bordered"}
+              onPress={() => setViewMode("grid")}
+            >
+              <LayoutGrid size={16} />
+            </Button>
+          </ButtonGroup>
         </div>
         <div className="flex justify-between items-center">
           <span className="text-default-400 text-small">全 {creatives.length} 件</span>
@@ -288,7 +275,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
     );
-  }, [filterValue, creatives.length, onSearchChange, onClear, onRowsPerPageChange, rowsPerPage]);
+  }, [filterValue, creatives.length, onSearchChange, onClear, onRowsPerPageChange, rowsPerPage, viewMode]);
 
   const bottomContent = React.useMemo(() => {
     return (
@@ -315,35 +302,74 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
         <h1 className="text-2xl font-bold">クリエイティブ一覧</h1>
       </div>
 
-      <Table
-        isHeaderSticky
-        aria-label="クリエイティブ一覧"
-        bottomContent={bottomContent}
-        bottomContentPlacement="outside"
-        sortDescriptor={sortDescriptor}
-        topContent={topContent}
-        topContentPlacement="outside"
-        onSortChange={setSortDescriptor}
-      >
-        <TableHeader columns={columns}>
-          {(column) => (
-            <TableColumn
-              key={column.uid}
-              align={["imp", "click", "cv", "ctr", "cvr"].includes(column.uid) ? "end" : "start"}
-              allowsSorting={column.sortable}
-            >
-              {column.name}
-            </TableColumn>
-          )}
-        </TableHeader>
-        <TableBody emptyContent="クリエイティブがありません" items={sortedItems}>
-          {(item) => (
-            <TableRow key={item.crId}>
-              {(columnKey) => <TableCell>{renderCell(item, columnKey as string)}</TableCell>}
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+      {viewMode === "list" ? (
+        <Table
+          isHeaderSticky
+          aria-label="クリエイティブ一覧"
+          bottomContent={bottomContent}
+          bottomContentPlacement="outside"
+          sortDescriptor={sortDescriptor}
+          topContent={topContent}
+          topContentPlacement="outside"
+          onSortChange={setSortDescriptor}
+        >
+          <TableHeader columns={columns}>
+            {(column) => (
+              <TableColumn
+                key={column.uid}
+                align={["imp", "click", "cv", "ctr", "cvr"].includes(column.uid) ? "end" : "start"}
+                allowsSorting={column.sortable}
+              >
+                {column.name}
+              </TableColumn>
+            )}
+          </TableHeader>
+          <TableBody emptyContent="クリエイティブがありません" items={sortedItems}>
+            {(item) => (
+              <TableRow key={item.crId}>
+                {(columnKey) => <TableCell>{renderCell(item, columnKey as string)}</TableCell>}
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      ) : (
+        <>
+          {topContent}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mt-4">
+            {sortedItems.map((cr) => (
+              <Card key={cr.crId} shadow="sm" isPressable>
+                <CardBody className="p-0">
+                  <div className="aspect-square bg-default-100 flex items-center justify-center overflow-hidden">
+                    {cr.imageUrl ? (
+                      <img src={cr.imageUrl} alt={cr.crName} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-xs text-default-400">No Image</span>
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <p className="font-medium text-sm truncate">{cr.crName}</p>
+                    <div className="flex gap-2 mt-1 text-xs text-default-500">
+                      <span>CTR: {cr.ctr.toFixed(2)}%</span>
+                      <span>CVR: {cr.cvr.toFixed(2)}%</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {cr.tags.slice(0, 3).map((tag, i) => (
+                        <Chip key={i} size="sm" color={getTagColor(tag.axis)} variant="flat">
+                          {tag.value}
+                        </Chip>
+                      ))}
+                      {cr.tags.length > 3 && (
+                        <span className="text-xs text-default-400">+{cr.tags.length - 3}</span>
+                      )}
+                    </div>
+                  </div>
+                </CardBody>
+              </Card>
+            ))}
+          </div>
+          {bottomContent}
+        </>
+      )}
     </div>
   );
 }
