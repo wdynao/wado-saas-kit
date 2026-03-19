@@ -19,6 +19,7 @@ import {
 } from "@heroui/react";
 import type { SortDescriptor } from "@heroui/react";
 import { Search, List, LayoutGrid } from "lucide-react";
+import { useNavigate } from "react-router";
 
 export const loader = async ({ context }: Route.LoaderArgs) => {
   const db = createDb(context.cloudflare.env.DB);
@@ -38,6 +39,9 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
       cost: sql<number>`COALESCE(SUM(${crMetrics.cost}), 0)`,
       ctr: sql<number>`CASE WHEN SUM(${crMetrics.imp}) > 0 THEN CAST(SUM(${crMetrics.click}) AS REAL) / SUM(${crMetrics.imp}) * 100 ELSE 0 END`,
       cvr: sql<number>`CASE WHEN SUM(${crMetrics.click}) > 0 THEN CAST(SUM(${crMetrics.cv}) AS REAL) / SUM(${crMetrics.click}) * 100 ELSE 0 END`,
+      cpa: sql<number>`CASE WHEN SUM(${crMetrics.cv}) > 0 THEN CAST(SUM(${crMetrics.cost}) AS REAL) / SUM(${crMetrics.cv}) ELSE 0 END`,
+      cpc: sql<number>`CASE WHEN SUM(${crMetrics.click}) > 0 THEN CAST(SUM(${crMetrics.cost}) AS REAL) / SUM(${crMetrics.click}) ELSE 0 END`,
+      roas: sql<number>`COALESCE(AVG(${crMetrics.roas}), 0)`,
     })
     .from(creatives)
     .leftJoin(crMetrics, eq(creatives.crId, crMetrics.crId))
@@ -83,6 +87,9 @@ type Creative = {
   cost: number;
   ctr: number;
   cvr: number;
+  cpa: number;
+  cpc: number;
+  roas: number;
   tags: Array<{ axis: string; value: string }>;
 };
 
@@ -97,15 +104,25 @@ const columns = [
   { name: "CV", uid: "cv", sortable: true },
   { name: "CTR", uid: "ctr", sortable: true },
   { name: "CVR", uid: "cvr", sortable: true },
+  { name: "CPA", uid: "cpa", sortable: true },
+  { name: "CPC", uid: "cpc", sortable: true },
+  { name: "ROAS", uid: "roas", sortable: true },
   { name: "タグ", uid: "tags" },
 ];
 
 const tagColorMap: Record<string, "primary" | "secondary" | "success" | "warning" | "danger" | "default"> = {
   "大カテゴリ": "primary",
-  "中カテゴリ": "secondary",
+  "中カテゴリ": "primary",
   "背景（場所）": "success",
   "背景（テイスト）": "success",
+  "背景（パターン）": "success",
+  "背景（カラー）": "success",
+  "背景（素材）": "success",
+  "枠": "warning",
   "エフェクト": "warning",
+  "画像内テキスト": "default",
+  "フォント": "default",
+  "フォントカラー": "secondary",
   "ロゴ": "danger",
   "CTA": "danger",
 };
@@ -117,6 +134,7 @@ function getTagColor(axis: string): "primary" | "secondary" | "success" | "warni
 
 export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const { creatives } = loaderData;
+  const navigate = useNavigate();
 
   const [viewMode, setViewMode] = React.useState<ViewMode>("list");
   const [filterValue, setFilterValue] = React.useState("");
@@ -193,6 +211,12 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
         return <span className="tabular-nums font-medium">{cr.ctr.toFixed(2)}%</span>;
       case "cvr":
         return <span className="tabular-nums font-medium">{cr.cvr.toFixed(2)}%</span>;
+      case "cpa":
+        return <span className="tabular-nums">{cr.cv > 0 ? `¥${Math.round(cr.cpa).toLocaleString()}` : "-"}</span>;
+      case "cpc":
+        return <span className="tabular-nums">{cr.click > 0 ? `¥${Math.round(cr.cpc).toLocaleString()}` : "-"}</span>;
+      case "roas":
+        return <span className="tabular-nums font-medium">{cr.roas > 0 ? `${cr.roas.toFixed(0)}%` : "-"}</span>;
       case "tags":
         return (
           <div className="flex flex-wrap gap-1 max-w-[250px]">
@@ -317,7 +341,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
             {(column) => (
               <TableColumn
                 key={column.uid}
-                align={["imp", "click", "cv", "ctr", "cvr"].includes(column.uid) ? "end" : "start"}
+                align={["imp", "click", "cv", "ctr", "cvr", "cpa", "cpc", "roas"].includes(column.uid) ? "end" : "start"}
                 allowsSorting={column.sortable}
               >
                 {column.name}
@@ -326,7 +350,11 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
           </TableHeader>
           <TableBody emptyContent="クリエイティブがありません" items={sortedItems}>
             {(item) => (
-              <TableRow key={item.crId}>
+              <TableRow
+                key={item.crId}
+                className="cursor-pointer hover:bg-default-100"
+                onClick={() => navigate(`/creatives/${item.crId}`)}
+              >
                 {(columnKey) => <TableCell>{renderCell(item, columnKey as string)}</TableCell>}
               </TableRow>
             )}
@@ -337,7 +365,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
           {topContent}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mt-4">
             {sortedItems.map((cr) => (
-              <Card key={cr.crId} shadow="sm" isPressable>
+              <Card key={cr.crId} shadow="sm" isPressable onPress={() => navigate(`/creatives/${cr.crId}`)}>
                 <CardBody className="p-0">
                   <div className="aspect-square bg-default-100 flex items-center justify-center overflow-hidden">
                     {cr.imageUrl ? (
