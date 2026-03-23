@@ -1,4 +1,5 @@
 -- クリエイティブ
+
 INSERT INTO creatives (cr_id, cr_name, media_type, data_source, image_url, delivery_start_date, delivery_end_date, medium) VALUES
 ('g534', '超高額カード 純金製 青眼の白龍(20thANNIVERSARYGOLDEDITION)入', 'image', 'インフォイド', '/api/images?path=creatives/g534.png', '2026-03-05', '2026-03-13', 'メルカリ'),
 ('g532', '超高額カード ミュウきらデルタ種(1ED)【★】(015/068)', 'image', 'インフォイド', '/api/images?path=creatives/g532.png', '2026-03-05', '2026-03-13', 'メルカリ'),

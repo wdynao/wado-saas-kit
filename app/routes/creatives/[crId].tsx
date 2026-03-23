@@ -1,6 +1,7 @@
 import type { Route } from "./+types/[crId]";
 import { createDb, creatives, crMetrics, crTags, tags } from "~/infra/database";
 import { eq, sql } from "drizzle-orm";
+import { generateSignedUrl } from "~/lib/signed-url";
 import { Card, CardBody, CardHeader, Chip, Divider } from "@heroui/react";
 import { Link } from "react-router";
 import { ArrowLeft, Calendar, Database, Image as ImageIcon, Globe } from "lucide-react";
@@ -47,9 +48,22 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
     .innerJoin(tags, eq(crTags.tagId, tags.tagId))
     .where(eq(crTags.crId, crId));
 
+  const authToken = context.cloudflare.env.AUTH_TOKEN;
+
+  // 署名付きURLを生成（1時間有効）
+  let signedImageUrl: string | null = null;
+  if (creative.imageUrl) {
+    const pathMatch = creative.imageUrl.match(/path=([^&]+)/);
+    if (pathMatch) {
+      const path = decodeURIComponent(pathMatch[1]);
+      signedImageUrl = await generateSignedUrl("/api/images", path, authToken, 3600);
+    }
+  }
+
   return {
     creative: {
       ...creative,
+      signedImageUrl,
       tags: crTagsData.map((t) => ({ axis: t.axisName, value: t.valueName })),
     },
   };
@@ -106,9 +120,9 @@ export default function CreativeDetail({ loaderData }: Route.ComponentProps) {
           <Card shadow="sm">
             <CardBody className="p-0">
               <div className="aspect-square bg-default-100 flex items-center justify-center overflow-hidden">
-                {creative.imageUrl ? (
+                {creative.signedImageUrl ? (
                   <img
-                    src={creative.imageUrl}
+                    src={creative.signedImageUrl}
                     alt={creative.crName}
                     className="w-full h-full object-cover"
                   />

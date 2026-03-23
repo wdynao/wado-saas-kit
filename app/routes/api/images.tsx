@@ -1,21 +1,25 @@
 import type { Route } from "./+types/images";
+import { verifySignedUrl } from "~/lib/signed-url";
 
 export const loader = async ({ request, context }: Route.LoaderArgs) => {
   const AUTH_TOKEN = context.cloudflare.env.AUTH_TOKEN;
 
   const url = new URL(request.url);
-  const token = url.searchParams.get("token");
   const path = url.searchParams.get("path");
-
-  // Cookieからもトークンを確認
-  const cookieToken = request.headers.get("Cookie")?.match(/cr_token=([^;]+)/)?.[1];
-
-  if (token !== AUTH_TOKEN && cookieToken !== AUTH_TOKEN) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const expires = url.searchParams.get("expires");
+  const sig = url.searchParams.get("sig");
 
   if (!path) {
     return new Response("Path required", { status: 400 });
+  }
+
+  if (!expires || !sig) {
+    return new Response("Missing signature parameters", { status: 401 });
+  }
+
+  const verification = await verifySignedUrl(path, expires, sig, AUTH_TOKEN);
+  if (!verification.valid) {
+    return new Response(verification.error ?? "Unauthorized", { status: 401 });
   }
 
   const object = await context.cloudflare.env.R2.get(path);
@@ -26,10 +30,6 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
   const headers = new Headers();
   headers.set("Content-Type", object.httpMetadata?.contentType ?? "image/png");
   headers.set("Cache-Control", "public, max-age=31536000");
-
-  if (token === AUTH_TOKEN) {
-    headers.set("Set-Cookie", `cr_token=${AUTH_TOKEN}; Path=/; Max-Age=86400; HttpOnly`);
-  }
 
   return new Response(object.body, { headers });
 };

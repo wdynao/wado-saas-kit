@@ -1,6 +1,7 @@
 import type { Route } from "./+types/_index";
 import { createDb, creatives, crMetrics, crTags, tags } from "~/infra/database";
 import { eq, desc, sql } from "drizzle-orm";
+import { generateSignedUrl } from "~/lib/signed-url";
 import React from "react";
 import {
   Table,
@@ -92,11 +93,29 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
     .from(creatives)
     .where(sql`${creatives.medium} IS NOT NULL`);
 
+  const authToken = context.cloudflare.env.AUTH_TOKEN;
+
+  // 署名付きURLを生成（1時間有効）
+  const creativesWithSignedUrls = await Promise.all(
+    creativesWithMetrics.map(async (cr) => {
+      let signedImageUrl: string | null = null;
+      if (cr.imageUrl) {
+        const pathMatch = cr.imageUrl.match(/path=([^&]+)/);
+        if (pathMatch) {
+          const path = decodeURIComponent(pathMatch[1]);
+          signedImageUrl = await generateSignedUrl("/api/images", path, authToken, 3600);
+        }
+      }
+      return {
+        ...cr,
+        signedImageUrl,
+        tags: tagsByCrId[cr.crId] ?? [],
+      };
+    })
+  );
+
   return {
-    creatives: creativesWithMetrics.map((cr) => ({
-      ...cr,
-      tags: tagsByCrId[cr.crId] ?? [],
-    })),
+    creatives: creativesWithSignedUrls,
     tagsByAxis,
     mediaList: mediaList.map((m) => m.medium).filter((m): m is string => m !== null),
   };
@@ -107,7 +126,7 @@ type Creative = {
   crName: string;
   mediaType: string;
   dataSource: string;
-  imageUrl: string | null;
+  signedImageUrl: string | null;
   deliveryStartDate: string | null;
   deliveryEndDate: string | null;
   medium: string | null;
@@ -254,8 +273,8 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
       case "thumbnail":
         return (
           <div className="w-16 h-16 bg-default-100 flex items-center justify-center overflow-hidden rounded">
-            {cr.imageUrl ? (
-              <img src={cr.imageUrl} alt={cr.crName} className="w-full h-full object-cover" />
+            {cr.signedImageUrl ? (
+              <img src={cr.signedImageUrl} alt={cr.crName} className="w-full h-full object-cover" />
             ) : (
               <span className="text-xs text-default-400">No Image</span>
             )}
@@ -557,8 +576,8 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
               <Card key={cr.crId} shadow="sm" isPressable onPress={() => navigate(`/creatives/${cr.crId}`)}>
                 <CardBody className="p-0">
                   <div className="aspect-square bg-default-100 flex items-center justify-center overflow-hidden">
-                    {cr.imageUrl ? (
-                      <img src={cr.imageUrl} alt={cr.crName} className="w-full h-full object-cover" />
+                    {cr.signedImageUrl ? (
+                      <img src={cr.signedImageUrl} alt={cr.crName} className="w-full h-full object-cover" />
                     ) : (
                       <span className="text-xs text-default-400">No Image</span>
                     )}
