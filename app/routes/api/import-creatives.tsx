@@ -1,4 +1,4 @@
-import type { Route } from "./+types/sync-creatives";
+import type { Route } from "./+types/import-creatives";
 import { creatives, crMetrics } from "@infra/database";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
