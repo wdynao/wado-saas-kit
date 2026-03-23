@@ -6,11 +6,11 @@
     "build": "react-router build",
     "dev": "react-router dev",
     "typecheck": "wrangler types && react-router typegen && tsc -b",
-    "db:generate": "drizzle-kit generate --config=app/infra/database/drizzle.config.ts",
+    "db:generate": "drizzle-kit generate --config=infra/database/drizzle.config.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "db:seed": "wrangler d1 execute DB --local --file=app/infra/database/seed.sql",
-    "db:studio": "drizzle-kit studio --config=app/infra/database/drizzle.config.ts"
+    "db:seed": "wrangler d1 execute DB --local --file=infra/database/seed.sql",
+    "db:studio": "drizzle-kit studio --config=infra/database/drizzle.config.ts"
   },
   "dependencies": {
     "@heroui/react": "^2.8.7",

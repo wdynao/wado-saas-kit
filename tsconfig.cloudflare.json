@@ -5,7 +5,9 @@
     "app/**/*",
     "app/**/.server/**/*",
     "app/**/.client/**/*",
+    "infra/**/*",
     "workers/**/*",
+    "worker.ts",
     "worker-configuration.d.ts"
   ],
   "compilerOptions": {
@@ -20,7 +22,8 @@
     "baseUrl": ".",
     "rootDirs": [".", "./.react-router/types"],
     "paths": {
-      "~/*": ["./app/*"]
+      "~/*": ["./app/*"],
+      "@infra/*": ["./infra/*"]
     },
     "esModuleInterop": true,
     "resolveJsonModule": true

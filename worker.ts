@@ -1,4 +1,5 @@
 import { createRequestHandler } from "react-router";
+import { createDb } from "@infra/database";
 
 declare module "react-router" {
   export interface AppLoadContext {
@@ -6,6 +7,7 @@ declare module "react-router" {
       env: Env;
       ctx: ExecutionContext;
     };
+    db: ReturnType<typeof createDb>;
   }
 }
 
@@ -16,8 +18,10 @@ const requestHandler = createRequestHandler(
 
 export default {
   async fetch(request, env, ctx) {
+    const db = createDb(env.DB);
     return requestHandler(request, {
       cloudflare: { env, ctx },
+      db,
     });
   },
 } satisfies ExportedHandler<Env>;

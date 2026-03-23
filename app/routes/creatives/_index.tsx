@@ -1,5 +1,5 @@
 import type { Route } from "./+types/_index";
-import { createDb, creatives, crMetrics, crTags, tags } from "~/infra/database";
+import { creatives, crMetrics, crTags, tags } from "@infra/database";
 import { eq, desc, sql } from "drizzle-orm";
 import { createSignedMediaUrl } from "~/lib/media-signed-url";
 import { getTagColor } from "~/lib/tag-colors";
@@ -26,7 +26,7 @@ import { Search, List, LayoutGrid, Filter, X } from "lucide-react";
 import { useNavigate } from "react-router";
 
 export const loader = async ({ context }: Route.LoaderArgs) => {
-  const db = createDb(context.cloudflare.env.DB);
+  const { db } = context;
 
   const creativesWithMetrics = await db
     .select({
