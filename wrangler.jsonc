@@ -10,8 +10,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "your-d1-name", // Cloudflare上のD1名と一致させる
-      "database_id": "dummy-id-needed", // ローカルはダミーでOK、本番はDashboardで設定
+      "database_name": "43-ad-brain-db",
+      "database_id": "b499ca77-9619-4936-80ab-04e763988a0b"
       "migrations_dir": "infra/database/migrations"
     }
   ],
