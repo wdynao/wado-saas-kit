@@ -11,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "43-ad-brain-db",
-      "database_id": "b499ca77-9619-4936-80ab-04e763988a0b"
+      "database_id": "b499ca77-9619-4936-80ab-04e763988a0b",
       "migrations_dir": "infra/database/migrations"
     }
   ],
