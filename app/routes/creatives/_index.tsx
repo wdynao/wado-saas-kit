@@ -34,6 +34,9 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
       crName: creatives.crName,
       mediaType: creatives.mediaType,
       dataSource: creatives.dataSource,
+      campaign: creatives.campaign,
+      adGroup: creatives.adGroup,
+      deliveryTarget: creatives.deliveryTarget,
       imageUrl: creatives.imageUrl,
       deliveryStartDate: creatives.deliveryStartDate,
       deliveryEndDate: creatives.deliveryEndDate,
@@ -117,6 +120,9 @@ type Creative = {
   crName: string;
   mediaType: string;
   dataSource: string;
+  campaign: string | null;
+  adGroup: string | null;
+  deliveryTarget: string | null;
   signedImageUrl: string | null;
   deliveryStartDate: string | null;
   deliveryEndDate: string | null;
@@ -139,6 +145,9 @@ const columns = [
   { name: "サムネイル", uid: "thumbnail" },
   { name: "CR名", uid: "crName", sortable: true },
   { name: "媒体", uid: "medium", sortable: true },
+  { name: "キャンペーン", uid: "campaign", sortable: true },
+  { name: "グループ", uid: "adGroup", sortable: true },
+  { name: "配信先", uid: "deliveryTarget", sortable: true },
   { name: "imp", uid: "imp", sortable: true },
   { name: "click", uid: "click", sortable: true },
   { name: "CV", uid: "cv", sortable: true },
@@ -256,6 +265,12 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
             <p className="text-xs text-default-400">{cr.dataSource}</p>
           </div>
         );
+      case "campaign":
+        return <span className="text-sm truncate max-w-[200px]">{cr.campaign ?? "-"}</span>;
+      case "adGroup":
+        return <span className="text-sm truncate max-w-[150px]">{cr.adGroup ?? "-"}</span>;
+      case "deliveryTarget":
+        return <span className="text-sm whitespace-nowrap">{cr.deliveryTarget ?? "-"}</span>;
       case "medium":
         return <span className="text-sm whitespace-nowrap">{cr.medium ?? "-"}</span>;
       case "deliveryStartDate":

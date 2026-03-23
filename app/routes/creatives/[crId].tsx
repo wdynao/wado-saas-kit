@@ -17,6 +17,9 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
       crName: creatives.crName,
       mediaType: creatives.mediaType,
       dataSource: creatives.dataSource,
+      campaign: creatives.campaign,
+      adGroup: creatives.adGroup,
+      deliveryTarget: creatives.deliveryTarget,
       imageUrl: creatives.imageUrl,
       deliveryStartDate: creatives.deliveryStartDate,
       deliveryEndDate: creatives.deliveryEndDate,
@@ -119,6 +122,24 @@ export default function CreativeDetail({ loaderData }: Route.ComponentProps) {
                   <Database size={14} />
                   <span>{creative.dataSource}</span>
                 </div>
+                {creative.campaign && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-default-400">キャンペーン:</span>
+                    <span>{creative.campaign}</span>
+                  </div>
+                )}
+                {creative.adGroup && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-default-400">グループ:</span>
+                    <span>{creative.adGroup}</span>
+                  </div>
+                )}
+                {creative.deliveryTarget && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-default-400">配信先:</span>
+                    <span>{creative.deliveryTarget}</span>
+                  </div>
+                )}
                 {creative.medium && (
                   <div className="flex items-center gap-2">
                     <Globe size={14} />
