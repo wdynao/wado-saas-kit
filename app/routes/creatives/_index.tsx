@@ -1,7 +1,8 @@
 import type { Route } from "./+types/_index";
 import { createDb, creatives, crMetrics, crTags, tags } from "~/infra/database";
 import { eq, desc, sql } from "drizzle-orm";
-import { generateSignedUrl } from "~/lib/signed-url";
+import { createSignedMediaUrl } from "~/lib/media-signed-url";
+import { getTagColor } from "~/lib/tag-colors";
 import React from "react";
 import {
   Table,
@@ -97,21 +98,11 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
 
   // 署名付きURLを生成（1時間有効）
   const creativesWithSignedUrls = await Promise.all(
-    creativesWithMetrics.map(async (cr) => {
-      let signedImageUrl: string | null = null;
-      if (cr.imageUrl) {
-        const pathMatch = cr.imageUrl.match(/path=([^&]+)/);
-        if (pathMatch) {
-          const path = decodeURIComponent(pathMatch[1]);
-          signedImageUrl = await generateSignedUrl("/api/images", path, authToken, 3600);
-        }
-      }
-      return {
-        ...cr,
-        signedImageUrl,
-        tags: tagsByCrId[cr.crId] ?? [],
-      };
-    })
+    creativesWithMetrics.map(async (cr) => ({
+      ...cr,
+      signedImageUrl: await createSignedMediaUrl(cr.imageUrl, authToken),
+      tags: tagsByCrId[cr.crId] ?? [],
+    }))
   );
 
   return {
@@ -159,28 +150,6 @@ const columns = [
   { name: "タグ", uid: "tags" },
   { name: "配信期間", uid: "deliveryStartDate", sortable: true },
 ];
-
-const tagColorMap: Record<string, "primary" | "secondary" | "success" | "warning" | "danger" | "default"> = {
-  "大カテゴリ": "primary",
-  "中カテゴリ": "primary",
-  "背景（場所）": "success",
-  "背景（テイスト）": "success",
-  "背景（パターン）": "success",
-  "背景（カラー）": "success",
-  "背景（素材）": "success",
-  "枠": "warning",
-  "エフェクト": "warning",
-  "画像内テキスト": "default",
-  "フォント": "default",
-  "フォントカラー": "secondary",
-  "ロゴ": "danger",
-  "CTA": "danger",
-};
-
-function getTagColor(axis: string): "primary" | "secondary" | "success" | "warning" | "danger" | "default" {
-  return tagColorMap[axis] ?? "default";
-}
-
 
 export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const { creatives, tagsByAxis, mediaList } = loaderData;

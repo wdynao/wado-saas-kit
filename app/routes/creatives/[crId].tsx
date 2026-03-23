@@ -1,7 +1,8 @@
 import type { Route } from "./+types/[crId]";
 import { createDb, creatives, crMetrics, crTags, tags } from "~/infra/database";
 import { eq, sql } from "drizzle-orm";
-import { generateSignedUrl } from "~/lib/signed-url";
+import { createSignedMediaUrl } from "~/lib/media-signed-url";
+import { getTagColor } from "~/lib/tag-colors";
 import { Card, CardBody, CardHeader, Chip, Divider } from "@heroui/react";
 import { Link } from "react-router";
 import { ArrowLeft, Calendar, Database, Image as ImageIcon, Globe } from "lucide-react";
@@ -49,16 +50,7 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
     .where(eq(crTags.crId, crId));
 
   const authToken = context.cloudflare.env.AUTH_TOKEN;
-
-  // 署名付きURLを生成（1時間有効）
-  let signedImageUrl: string | null = null;
-  if (creative.imageUrl) {
-    const pathMatch = creative.imageUrl.match(/path=([^&]+)/);
-    if (pathMatch) {
-      const path = decodeURIComponent(pathMatch[1]);
-      signedImageUrl = await generateSignedUrl("/api/images", path, authToken, 3600);
-    }
-  }
+  const signedImageUrl = await createSignedMediaUrl(creative.imageUrl, authToken);
 
   return {
     creative: {
@@ -68,27 +60,6 @@ export const loader = async ({ context, params }: Route.LoaderArgs) => {
     },
   };
 };
-
-const tagColorMap: Record<string, "primary" | "secondary" | "success" | "warning" | "danger" | "default"> = {
-  "大カテゴリ": "primary",
-  "中カテゴリ": "primary",
-  "背景（場所）": "success",
-  "背景（テイスト）": "success",
-  "背景（パターン）": "success",
-  "背景（カラー）": "success",
-  "背景（素材）": "success",
-  "枠": "warning",
-  "エフェクト": "warning",
-  "画像内テキスト": "default",
-  "フォント": "default",
-  "フォントカラー": "secondary",
-  "ロゴ": "danger",
-  "CTA": "danger",
-};
-
-function getTagColor(axis: string): "primary" | "secondary" | "success" | "warning" | "danger" | "default" {
-  return tagColorMap[axis] ?? "default";
-}
 
 function MetricCard({ label, value, subValue }: { label: string; value: string; subValue?: string }) {
   return (

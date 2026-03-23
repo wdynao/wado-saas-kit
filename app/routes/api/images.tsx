@@ -1,5 +1,5 @@
 import type { Route } from "./+types/images";
-import { verifySignedUrl } from "~/lib/signed-url";
+import { verifySignedUrl } from "~/lib/media-signed-url";
 
 export const loader = async ({ request, context }: Route.LoaderArgs) => {
   const AUTH_TOKEN = context.cloudflare.env.AUTH_TOKEN;
