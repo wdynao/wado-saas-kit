@@ -291,6 +291,12 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const [showFilters, setShowFilters] = React.useState(false);
   const [selectedTags, setSelectedTags] = React.useState<Record<string, string[]>>({});
   const [selectedMedia, setSelectedMedia] = React.useState<string[]>([]);
+  const [pinnedCount, setPinnedCount] = React.useState(1);
+
+  const pinnedColumnIds = React.useMemo(
+    () => tableColumns.slice(0, pinnedCount).map((c) => c.id ?? (c as { accessorKey?: string }).accessorKey ?? ""),
+    [pinnedCount]
+  );
 
   const hasSearchFilter = Boolean(filterValue);
   const hasActiveFilters = React.useMemo(() => {
@@ -343,12 +349,55 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const table = useReactTable({
     data: paginatedItems,
     columns: tableColumns,
-    state: { sorting, columnPinning: { left: ["thumbnail"] } },
+    state: { sorting, columnPinning: { left: pinnedColumnIds } },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     enableColumnPinning: true,
   });
+
+  const handlePinDrag = React.useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startCount = pinnedCount;
+    const headerCells = Array.from(
+      (e.currentTarget as HTMLElement).closest("tr")?.querySelectorAll("th") ?? []
+    );
+
+    const onMouseMove = (ev: MouseEvent) => {
+      const deltaX = ev.clientX - startX;
+      let newCount = startCount;
+      let accWidth = 0;
+
+      for (let i = startCount; i < headerCells.length && deltaX > 0; i++) {
+        accWidth += headerCells[i].offsetWidth;
+        if (deltaX > accWidth - headerCells[i].offsetWidth / 2) {
+          newCount = i + 1;
+        }
+      }
+
+      for (let i = startCount - 1; i >= 0 && deltaX < 0; i--) {
+        accWidth -= headerCells[i].offsetWidth;
+        if (deltaX < accWidth + headerCells[i].offsetWidth / 2) {
+          newCount = i;
+        }
+      }
+
+      setPinnedCount(Math.max(0, Math.min(newCount, tableColumns.length - 1)));
+    };
+
+    const onMouseUp = () => {
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
+  }, [pinnedCount]);
 
   const onSearchChange = React.useCallback((value?: string) => {
     setFilterValue(value ?? "");
@@ -540,31 +589,54 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
           <div className="mt-4 overflow-x-auto rounded-lg border border-default-200">
             <table className="w-full border-separate border-spacing-0">
               <thead>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => {
-                      const isPinned = header.column.getIsPinned();
-                      return (
-                        <th
-                          key={header.id}
-                          className={`px-3 py-3 text-left text-xs font-semibold text-default-500 uppercase tracking-wider bg-default-100 border-b border-default-200 ${
-                            isPinned
-                              ? "sticky left-0 z-30 bg-default-100 after:absolute after:right-0 after:top-0 after:bottom-0 after:w-px after:bg-default-200"
-                              : ""
-                          } ${header.column.getCanSort() ? "cursor-pointer select-none hover:text-default-700" : ""}`}
-                          style={{ width: header.getSize() }}
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          <div className="flex items-center gap-1">
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                            {header.column.getIsSorted() === "asc" && <ChevronUp size={14} />}
-                            {header.column.getIsSorted() === "desc" && <ChevronDown size={14} />}
-                          </div>
-                        </th>
-                      );
-                    })}
-                  </tr>
-                ))}
+                {table.getHeaderGroups().map((headerGroup) => {
+                  const pinnedHeaders = headerGroup.headers.filter((h) => h.column.getIsPinned());
+                  const pinnedWidth = pinnedHeaders.reduce((sum, h) => sum + h.getSize(), 0);
+                  return (
+                    <tr key={headerGroup.id}>
+                      {headerGroup.headers.map((header, idx) => {
+                        const isPinned = header.column.getIsPinned();
+                        const isLastPinned = isPinned && idx === pinnedCount - 1;
+                        const leftOffset = isPinned
+                          ? headerGroup.headers.slice(0, idx).filter((h) => h.column.getIsPinned()).reduce((sum, h) => sum + h.getSize(), 0)
+                          : 0;
+                        return (
+                          <th
+                            key={header.id}
+                            className={`px-3 py-3 text-left text-xs font-semibold text-default-500 uppercase tracking-wider bg-default-100 border-b border-default-200 relative ${
+                              isPinned ? "sticky z-30 bg-default-100" : ""
+                            } ${header.column.getCanSort() ? "cursor-pointer select-none hover:text-default-700" : ""}`}
+                            style={{
+                              width: header.getSize(),
+                              left: isPinned ? leftOffset : undefined,
+                            }}
+                            onClick={header.column.getToggleSortingHandler()}
+                          >
+                            <div className="flex items-center gap-1">
+                              {flexRender(header.column.columnDef.header, header.getContext())}
+                              {header.column.getIsSorted() === "asc" && <ChevronUp size={14} />}
+                              {header.column.getIsSorted() === "desc" && <ChevronDown size={14} />}
+                            </div>
+                            {isLastPinned && (
+                              <div
+                                className="absolute right-0 top-0 bottom-0 w-1 bg-default-300 hover:bg-default-500 cursor-col-resize z-40 transition-colors rounded-full"
+                                onMouseDown={handlePinDrag}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            )}
+                            {!isPinned && idx === pinnedCount && pinnedCount === 0 && (
+                              <div
+                                className="absolute left-0 top-0 bottom-0 w-1 bg-default-300 hover:bg-default-500 cursor-col-resize z-40 transition-colors rounded-full"
+                                onMouseDown={handlePinDrag}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            )}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
               </thead>
               <tbody>
                 {table.getRowModel().rows.length === 0 ? (
@@ -577,22 +649,32 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
                   table.getRowModel().rows.map((row) => (
                     <tr
                       key={row.id}
-                      className="cursor-pointer hover:bg-default-50 transition-colors"
+                      className="cursor-pointer hover:bg-default-50 transition-colors group"
                       onClick={() => navigate(`/creatives/${row.original.crId}`)}
                     >
-                      {row.getVisibleCells().map((cell) => {
+                      {row.getVisibleCells().map((cell, idx) => {
                         const isPinned = cell.column.getIsPinned();
+                        const isLastPinned = isPinned && idx === pinnedCount - 1;
+                        const leftOffset = isPinned
+                          ? row.getVisibleCells().slice(0, idx).filter((c) => c.column.getIsPinned()).reduce((sum, c) => sum + c.column.getSize(), 0)
+                          : 0;
                         return (
                           <td
                             key={cell.id}
-                            className={`px-3 py-2 border-b border-default-100 text-sm ${
+                            className={`px-3 py-2 border-b border-default-100 text-sm relative ${
                               isPinned
-                                ? "sticky left-0 z-10 bg-background after:absolute after:right-0 after:top-0 after:bottom-0 after:w-px after:bg-default-100"
+                                ? "sticky z-10 bg-background group-hover:bg-default-50"
                                 : ""
                             }`}
-                            style={{ width: cell.column.getSize() }}
+                            style={{
+                              width: cell.column.getSize(),
+                              left: isPinned ? leftOffset : undefined,
+                            }}
                           >
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            {isLastPinned && (
+                              <div className="absolute right-0 top-0 bottom-0 w-px bg-default-300" />
+                            )}
                           </td>
                         );
                       })}
