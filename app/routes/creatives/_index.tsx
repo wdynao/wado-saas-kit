@@ -5,12 +5,6 @@ import { createSignedMediaUrl } from "~/lib/media-signed-url";
 import { getTagColor } from "~/lib/tag-colors";
 import React from "react";
 import {
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
   Input,
   Button,
   Chip,
@@ -21,9 +15,16 @@ import {
   Select,
   SelectItem,
 } from "@heroui/react";
-import type { SortDescriptor } from "@heroui/react";
-import { Search, List, LayoutGrid, Filter, X } from "lucide-react";
+import { Search, List, LayoutGrid, Filter, X, ChevronUp, ChevronDown } from "lucide-react";
 import { useNavigate } from "react-router";
+import {
+  useReactTable,
+  getCoreRowModel,
+  getSortedRowModel,
+  flexRender,
+  type ColumnDef,
+  type SortingState,
+} from "@tanstack/react-table";
 
 export const loader = async ({ context }: Route.LoaderArgs) => {
   const { db } = context;
@@ -73,7 +74,6 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
     return acc;
   }, {});
 
-  // タグマスタ一覧を取得（フィルター用）
   const allTags = await db
     .select({
       axisName: tags.axisName,
@@ -82,7 +82,6 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
     .from(tags)
     .orderBy(tags.axisName, tags.valueName);
 
-  // 軸ごとにタグをグループ化
   const tagsByAxis = allTags.reduce<Record<string, string[]>>((acc, tag) => {
     if (!acc[tag.axisName]) {
       acc[tag.axisName] = [];
@@ -91,7 +90,6 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
     return acc;
   }, {});
 
-  // 媒体一覧を取得
   const mediaList = await db
     .selectDistinct({ medium: creatives.medium })
     .from(creatives)
@@ -99,7 +97,6 @@ export const loader = async ({ context }: Route.LoaderArgs) => {
 
   const authToken = context.cloudflare.env.AUTH_TOKEN;
 
-  // 署名付きURLを生成（1時間有効）
   const creativesWithSignedUrls = await Promise.all(
     creativesWithMetrics.map(async (cr) => ({
       ...cr,
@@ -141,23 +138,145 @@ type Creative = {
 
 type ViewMode = "list" | "grid";
 
-const columns = [
-  { name: "サムネイル", uid: "thumbnail" },
-  { name: "CR名", uid: "crName", sortable: true },
-  { name: "媒体", uid: "medium", sortable: true },
-  { name: "キャンペーン", uid: "campaign", sortable: true },
-  { name: "グループ", uid: "adGroup", sortable: true },
-  { name: "配信先", uid: "deliveryTarget", sortable: true },
-  { name: "imp", uid: "imp", sortable: true },
-  { name: "click", uid: "click", sortable: true },
-  { name: "CV", uid: "cv", sortable: true },
-  { name: "CTR", uid: "ctr", sortable: true },
-  { name: "CVR", uid: "cvr", sortable: true },
-  { name: "CPA", uid: "cpa", sortable: true },
-  { name: "CPC", uid: "cpc", sortable: true },
-  { name: "ROAS", uid: "roas", sortable: true },
-  { name: "タグ", uid: "tags" },
-  { name: "配信期間", uid: "deliveryStartDate", sortable: true },
+const tableColumns: ColumnDef<Creative>[] = [
+  {
+    id: "thumbnail",
+    header: "サムネイル",
+    size: 80,
+    enableSorting: false,
+    cell: ({ row }) => {
+      const cr = row.original;
+      return (
+        <div className="w-16 h-16 bg-default-100 flex items-center justify-center overflow-hidden rounded">
+          {cr.signedImageUrl ? (
+            <img src={cr.signedImageUrl} alt={cr.crName} className="w-full h-full object-cover" />
+          ) : (
+            <span className="text-xs text-default-400">No Image</span>
+          )}
+        </div>
+      );
+    },
+  },
+  {
+    accessorKey: "crName",
+    header: "CR名",
+    size: 200,
+    cell: ({ row }) => (
+      <div className="max-w-[200px]">
+        <p className="font-medium truncate">{row.original.crName}</p>
+        <p className="text-xs text-default-400">{row.original.dataSource}</p>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "medium",
+    header: "媒体",
+    size: 100,
+    cell: ({ getValue }) => <span className="text-sm whitespace-nowrap">{(getValue() as string) ?? "-"}</span>,
+  },
+  {
+    accessorKey: "campaign",
+    header: "キャンペーン",
+    size: 200,
+    cell: ({ getValue }) => <span className="text-sm truncate max-w-[200px]">{(getValue() as string) ?? "-"}</span>,
+  },
+  {
+    accessorKey: "adGroup",
+    header: "グループ",
+    size: 150,
+    cell: ({ getValue }) => <span className="text-sm truncate max-w-[150px]">{(getValue() as string) ?? "-"}</span>,
+  },
+  {
+    accessorKey: "deliveryTarget",
+    header: "配信先",
+    size: 100,
+    cell: ({ getValue }) => <span className="text-sm whitespace-nowrap">{(getValue() as string) ?? "-"}</span>,
+  },
+  {
+    accessorKey: "imp",
+    header: "imp",
+    size: 100,
+    cell: ({ getValue }) => <span className="tabular-nums">{(getValue() as number).toLocaleString()}</span>,
+  },
+  {
+    accessorKey: "click",
+    header: "click",
+    size: 80,
+    cell: ({ getValue }) => <span className="tabular-nums">{(getValue() as number).toLocaleString()}</span>,
+  },
+  {
+    accessorKey: "cv",
+    header: "CV",
+    size: 60,
+    cell: ({ getValue }) => <span className="tabular-nums">{(getValue() as number).toLocaleString()}</span>,
+  },
+  {
+    accessorKey: "ctr",
+    header: "CTR",
+    size: 80,
+    cell: ({ getValue }) => <span className="tabular-nums font-medium">{(getValue() as number).toFixed(2)}%</span>,
+  },
+  {
+    accessorKey: "cvr",
+    header: "CVR",
+    size: 80,
+    cell: ({ getValue }) => <span className="tabular-nums font-medium">{(getValue() as number).toFixed(2)}%</span>,
+  },
+  {
+    accessorKey: "cpa",
+    header: "CPA",
+    size: 100,
+    cell: ({ row }) => {
+      const cr = row.original;
+      return <span className="tabular-nums">{cr.cv > 0 ? `¥${Math.round(cr.cpa).toLocaleString()}` : "-"}</span>;
+    },
+  },
+  {
+    accessorKey: "cpc",
+    header: "CPC",
+    size: 100,
+    cell: ({ row }) => {
+      const cr = row.original;
+      return <span className="tabular-nums">{cr.click > 0 ? `¥${Math.round(cr.cpc).toLocaleString()}` : "-"}</span>;
+    },
+  },
+  {
+    accessorKey: "roas",
+    header: "ROAS",
+    size: 80,
+    cell: ({ getValue }) => {
+      const v = getValue() as number;
+      return <span className="tabular-nums font-medium">{v > 0 ? `${v.toFixed(0)}%` : "-"}</span>;
+    },
+  },
+  {
+    id: "tags",
+    header: "タグ",
+    size: 250,
+    enableSorting: false,
+    cell: ({ row }) => (
+      <div className="flex flex-wrap gap-1 max-w-[250px]">
+        {row.original.tags.map((tag, i) => (
+          <Chip key={i} size="sm" color={getTagColor(tag.axis)} variant="flat">
+            {tag.value}
+          </Chip>
+        ))}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "deliveryStartDate",
+    header: "配信期間",
+    size: 200,
+    cell: ({ row }) => {
+      const cr = row.original;
+      return (
+        <span className="text-sm whitespace-nowrap">
+          {cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}
+        </span>
+      );
+    },
+  },
 ];
 
 export default function CreativeList({ loaderData }: Route.ComponentProps) {
@@ -167,10 +286,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const [viewMode, setViewMode] = React.useState<ViewMode>("list");
   const [filterValue, setFilterValue] = React.useState("");
   const [rowsPerPage, setRowsPerPage] = React.useState(10);
-  const [sortDescriptor, setSortDescriptor] = React.useState<SortDescriptor>({
-    column: "ctr",
-    direction: "descending",
-  });
+  const [sorting, setSorting] = React.useState<SortingState>([{ id: "ctr", desc: true }]);
   const [page, setPage] = React.useState(1);
   const [showFilters, setShowFilters] = React.useState(false);
   const [selectedTags, setSelectedTags] = React.useState<Record<string, string[]>>({});
@@ -182,10 +298,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
   }, [selectedTags, selectedMedia]);
 
   const updateTagFilter = (axis: string, values: string[]) => {
-    setSelectedTags(prev => ({
-      ...prev,
-      [axis]: values,
-    }));
+    setSelectedTags(prev => ({ ...prev, [axis]: values }));
     setPage(1);
   };
 
@@ -199,19 +312,16 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
   const filteredItems = React.useMemo(() => {
     let filtered = [...creatives];
 
-    // テキスト検索フィルター
     if (hasSearchFilter) {
       filtered = filtered.filter((cr) =>
         cr.crName.toLowerCase().includes(filterValue.toLowerCase())
       );
     }
 
-    // 媒体フィルター
     if (selectedMedia.length > 0) {
       filtered = filtered.filter((cr) => cr.medium && selectedMedia.includes(cr.medium));
     }
 
-    // タグフィルター
     for (const [axis, values] of Object.entries(selectedTags)) {
       if (values.length > 0) {
         filtered = filtered.filter((cr) =>
@@ -225,98 +335,24 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
 
   const pages = Math.ceil(filteredItems.length / rowsPerPage) || 1;
 
-  const items = React.useMemo(() => {
+  const paginatedItems = React.useMemo(() => {
     const start = (page - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-    return filteredItems.slice(start, end);
+    return filteredItems.slice(start, start + rowsPerPage);
   }, [page, filteredItems, rowsPerPage]);
 
-  const sortedItems = React.useMemo(() => {
-    return [...items].sort((a, b) => {
-      const column = sortDescriptor.column as keyof Creative;
-      const first = a[column];
-      const second = b[column];
-      let cmp = 0;
-      if (typeof first === "number" && typeof second === "number") {
-        cmp = first < second ? -1 : first > second ? 1 : 0;
-      } else if (typeof first === "string" && typeof second === "string") {
-        cmp = first.localeCompare(second);
-      }
-      return sortDescriptor.direction === "descending" ? -cmp : cmp;
-    });
-  }, [sortDescriptor, items]);
-
-  const renderCell = React.useCallback((cr: Creative, columnKey: string) => {
-    switch (columnKey) {
-      case "thumbnail":
-        return (
-          <div className="w-16 h-16 bg-default-100 flex items-center justify-center overflow-hidden rounded">
-            {cr.signedImageUrl ? (
-              <img src={cr.signedImageUrl} alt={cr.crName} className="w-full h-full object-cover" />
-            ) : (
-              <span className="text-xs text-default-400">No Image</span>
-            )}
-          </div>
-        );
-      case "crName":
-        return (
-          <div className="max-w-[200px]">
-            <p className="font-medium truncate">{cr.crName}</p>
-            <p className="text-xs text-default-400">{cr.dataSource}</p>
-          </div>
-        );
-      case "campaign":
-        return <span className="text-sm truncate max-w-[200px]">{cr.campaign ?? "-"}</span>;
-      case "adGroup":
-        return <span className="text-sm truncate max-w-[150px]">{cr.adGroup ?? "-"}</span>;
-      case "deliveryTarget":
-        return <span className="text-sm whitespace-nowrap">{cr.deliveryTarget ?? "-"}</span>;
-      case "medium":
-        return <span className="text-sm whitespace-nowrap">{cr.medium ?? "-"}</span>;
-      case "deliveryStartDate":
-        return (
-          <span className="text-sm whitespace-nowrap">
-            {cr.deliveryStartDate ?? "-"} 〜 {cr.deliveryEndDate ?? "-"}
-          </span>
-        );
-      case "imp":
-        return <span className="tabular-nums">{cr.imp.toLocaleString()}</span>;
-      case "click":
-        return <span className="tabular-nums">{cr.click.toLocaleString()}</span>;
-      case "cv":
-        return <span className="tabular-nums">{cr.cv.toLocaleString()}</span>;
-      case "ctr":
-        return <span className="tabular-nums font-medium">{cr.ctr.toFixed(2)}%</span>;
-      case "cvr":
-        return <span className="tabular-nums font-medium">{cr.cvr.toFixed(2)}%</span>;
-      case "cpa":
-        return <span className="tabular-nums">{cr.cv > 0 ? `¥${Math.round(cr.cpa).toLocaleString()}` : "-"}</span>;
-      case "cpc":
-        return <span className="tabular-nums">{cr.click > 0 ? `¥${Math.round(cr.cpc).toLocaleString()}` : "-"}</span>;
-      case "roas":
-        return <span className="tabular-nums font-medium">{cr.roas > 0 ? `${cr.roas.toFixed(0)}%` : "-"}</span>;
-      case "tags":
-        return (
-          <div className="flex flex-wrap gap-1 max-w-[250px]">
-            {cr.tags.map((tag, i) => (
-              <Chip key={i} size="sm" color={getTagColor(tag.axis)} variant="flat">
-                {tag.value}
-              </Chip>
-            ))}
-          </div>
-        );
-      default:
-        return null;
-    }
-  }, []);
+  const table = useReactTable({
+    data: paginatedItems,
+    columns: tableColumns,
+    state: { sorting, columnPinning: { left: ["thumbnail"] } },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    enableColumnPinning: true,
+  });
 
   const onSearchChange = React.useCallback((value?: string) => {
-    if (value) {
-      setFilterValue(value);
-      setPage(1);
-    } else {
-      setFilterValue("");
-    }
+    setFilterValue(value ?? "");
+    setPage(1);
   }, []);
 
   const onClear = React.useCallback(() => {
@@ -341,9 +377,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
             >
               絞り込み
               {hasActiveFilters && (
-                <Chip size="sm" color="primary" className="ml-1">
-                  ON
-                </Chip>
+                <Chip size="sm" color="primary" className="ml-1">ON</Chip>
               )}
             </Button>
             <Input
@@ -357,21 +391,13 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
             />
           </div>
           <ButtonGroup>
-              <Button
-                isIconOnly
-                variant={viewMode === "list" ? "solid" : "bordered"}
-                onPress={() => setViewMode("list")}
-              >
-                <List size={16} />
-              </Button>
-              <Button
-                isIconOnly
-                variant={viewMode === "grid" ? "solid" : "bordered"}
-                onPress={() => setViewMode("grid")}
-              >
-                <LayoutGrid size={16} />
-              </Button>
-            </ButtonGroup>
+            <Button isIconOnly variant={viewMode === "list" ? "solid" : "bordered"} onPress={() => setViewMode("list")}>
+              <List size={16} />
+            </Button>
+            <Button isIconOnly variant={viewMode === "grid" ? "solid" : "bordered"} onPress={() => setViewMode("grid")}>
+              <LayoutGrid size={16} />
+            </Button>
+          </ButtonGroup>
         </div>
 
         {showFilters && (
@@ -384,9 +410,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
                   </Button>
                 </div>
               )}
-
               <div className="space-y-3">
-                {/* 選択中のフィルターをチップで表示 */}
                 {hasActiveFilters && (
                   <div className="flex flex-wrap gap-1.5">
                     {selectedMedia.map((medium) => (
@@ -421,8 +445,6 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
                     )}
                   </div>
                 )}
-
-                {/* 媒体フィルター */}
                 <div className="flex gap-2 items-center">
                   <Select
                     label="媒体"
@@ -434,17 +456,13 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
                       setPage(1);
                     }}
                     className="max-w-[200px]"
-                    classNames={{
-                      trigger: "min-h-10",
-                    }}
+                    classNames={{ trigger: "min-h-10" }}
                   >
                     {mediaList.map((medium) => (
                       <SelectItem key={medium}>{medium}</SelectItem>
                     ))}
                   </Select>
                 </div>
-
-                {/* 軸ごとのドロップダウン */}
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
                   {Object.entries(tagsByAxis).map(([axis, values]) => (
                     <Select
@@ -454,9 +472,7 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
                       selectionMode="multiple"
                       selectedKeys={new Set(selectedTags[axis] ?? [])}
                       onSelectionChange={(keys) => updateTagFilter(axis, Array.from(keys) as string[])}
-                      classNames={{
-                        trigger: "min-h-10",
-                      }}
+                      classNames={{ trigger: "min-h-10" }}
                     >
                       {values.map((value) => (
                         <SelectItem key={value}>{value}</SelectItem>
@@ -519,73 +535,112 @@ export default function CreativeList({ loaderData }: Route.ComponentProps) {
       </div>
 
       {viewMode === "list" ? (
-        <Table
-          isHeaderSticky
-          aria-label="クリエイティブ一覧"
-          bottomContent={bottomContent}
-          bottomContentPlacement="outside"
-          sortDescriptor={sortDescriptor}
-          topContent={topContent}
-          topContentPlacement="outside"
-          onSortChange={setSortDescriptor}
-        >
-          <TableHeader columns={columns}>
-            {(column) => (
-              <TableColumn
-                key={column.uid}
-                align={["imp", "click", "cv", "ctr", "cvr", "cpa", "cpc", "roas"].includes(column.uid) ? "end" : "start"}
-                allowsSorting={column.sortable}
-              >
-                {column.name}
-              </TableColumn>
-            )}
-          </TableHeader>
-          <TableBody emptyContent="クリエイティブがありません" items={sortedItems}>
-            {(item) => (
-              <TableRow
-                key={item.crId}
-                className="cursor-pointer hover:bg-default-100"
-                onClick={() => navigate(`/creatives/${item.crId}`)}
-              >
-                {(columnKey) => <TableCell>{renderCell(item, columnKey as string)}</TableCell>}
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+        <>
+          {topContent}
+          <div className="mt-4 overflow-x-auto rounded-lg border border-default-200">
+            <table className="w-full border-separate border-spacing-0">
+              <thead>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <tr key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => {
+                      const isPinned = header.column.getIsPinned();
+                      return (
+                        <th
+                          key={header.id}
+                          className={`px-3 py-3 text-left text-xs font-semibold text-default-500 uppercase tracking-wider bg-default-100 border-b border-default-200 ${
+                            isPinned
+                              ? "sticky left-0 z-30 bg-default-100 after:absolute after:right-0 after:top-0 after:bottom-0 after:w-px after:bg-default-200"
+                              : ""
+                          } ${header.column.getCanSort() ? "cursor-pointer select-none hover:text-default-700" : ""}`}
+                          style={{ width: header.getSize() }}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          <div className="flex items-center gap-1">
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                            {header.column.getIsSorted() === "asc" && <ChevronUp size={14} />}
+                            {header.column.getIsSorted() === "desc" && <ChevronDown size={14} />}
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {table.getRowModel().rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={tableColumns.length} className="px-3 py-8 text-center text-default-400">
+                      クリエイティブがありません
+                    </td>
+                  </tr>
+                ) : (
+                  table.getRowModel().rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="cursor-pointer hover:bg-default-50 transition-colors"
+                      onClick={() => navigate(`/creatives/${row.original.crId}`)}
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const isPinned = cell.column.getIsPinned();
+                        return (
+                          <td
+                            key={cell.id}
+                            className={`px-3 py-2 border-b border-default-100 text-sm ${
+                              isPinned
+                                ? "sticky left-0 z-10 bg-background after:absolute after:right-0 after:top-0 after:bottom-0 after:w-px after:bg-default-100"
+                                : ""
+                            }`}
+                            style={{ width: cell.column.getSize() }}
+                          >
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          {bottomContent}
+        </>
       ) : (
         <>
           {topContent}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mt-4">
-            {sortedItems.map((cr) => (
-              <Card key={cr.crId} shadow="sm" isPressable onPress={() => navigate(`/creatives/${cr.crId}`)}>
-                <CardBody className="p-0">
-                  <div className="aspect-square bg-default-100 flex items-center justify-center overflow-hidden">
-                    {cr.signedImageUrl ? (
-                      <img src={cr.signedImageUrl} alt={cr.crName} className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="text-xs text-default-400">No Image</span>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <p className="font-medium text-sm truncate">{cr.crName}</p>
-                    <div className="flex gap-2 mt-1 text-xs text-default-500">
-                      <span>CTR: {cr.ctr.toFixed(2)}%</span>
-                      <span>CVR: {cr.cvr.toFixed(2)}%</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {cr.tags.slice(0, 3).map((tag, i) => (
-                        <Chip key={i} size="sm" color={getTagColor(tag.axis)} variant="flat">
-                          {tag.value}
-                        </Chip>
-                      ))}
-                      {cr.tags.length > 3 && (
-                        <span className="text-xs text-default-400">+{cr.tags.length - 3}</span>
+            {table.getRowModel().rows.map((row) => {
+              const cr = row.original;
+              return (
+                <Card key={cr.crId} shadow="sm" isPressable onPress={() => navigate(`/creatives/${cr.crId}`)}>
+                  <CardBody className="p-0">
+                    <div className="aspect-square bg-default-100 flex items-center justify-center overflow-hidden">
+                      {cr.signedImageUrl ? (
+                        <img src={cr.signedImageUrl} alt={cr.crName} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-xs text-default-400">No Image</span>
                       )}
                     </div>
-                  </div>
-                </CardBody>
-              </Card>
-            ))}
+                    <div className="p-3">
+                      <p className="font-medium text-sm truncate">{cr.crName}</p>
+                      <div className="flex gap-2 mt-1 text-xs text-default-500">
+                        <span>CTR: {cr.ctr.toFixed(2)}%</span>
+                        <span>CVR: {cr.cvr.toFixed(2)}%</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {cr.tags.slice(0, 3).map((tag, i) => (
+                          <Chip key={i} size="sm" color={getTagColor(tag.axis)} variant="flat">
+                            {tag.value}
+                          </Chip>
+                        ))}
+                        {cr.tags.length > 3 && (
+                          <span className="text-xs text-default-400">+{cr.tags.length - 3}</span>
+                        )}
+                      </div>
+                    </div>
+                  </CardBody>
+                </Card>
+              );
+            })}
           </div>
           {bottomContent}
         </>
